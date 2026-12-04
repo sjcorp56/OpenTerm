@@ -425,7 +425,8 @@ Then choose **File → Login to Trade Account**, search for your broker's server
 a demo account and have a play.
 
 For an experimental browser preview, close the desktop application, run
-`npm run dev:web-preview` and open http://localhost:3000. The browser starts a local session
+`npm run nprd` and open http://localhost:3000. This starts the preview server and Electron backend.
+The browser starts a local session
 automatically; no token entry is needed. Wait for Vite to report that it is ready before opening the page.
 The preview runs Electron in the background and supports MT5 login
 to verified or previously saved broker addresses. Passwords pass through the browser to the local
