@@ -344,7 +344,7 @@ function SharingPanel({ view }: SyncStepProps) {
   return (
     <Section title="Passwords and identity" detail="Saved accounts always sync. Their passwords and the CID sync only if you turn them on here, on each computer.">
       <Switch
-        label="Sync saved passwords, API keys and webhook secrets"
+        label="Sync saved passwords and API keys"
         hint={view.canKeepSecrets ? 'Encrypted with your sync key, and stored here in the system keychain. The newest saved password wins.' : 'This computer has no system keychain, so passwords cannot be kept here.'}
         isOn={view.isSecretsSynced}
         isDisabled={isBusy || !view.canKeepSecrets}

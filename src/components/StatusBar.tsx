@@ -4,7 +4,6 @@ import { formatPrice, formatTime } from '../lib/format';
 import { session, signInName } from '../lib/session';
 import { useStore } from '../lib/store';
 import { openDialog } from '../lib/workspace';
-import { JournalingStatus } from './journaling/JournalingStatus';
 import { SigningIn } from './ui/SigningIn';
 import { SyncStatus } from './sync/SyncStatus';
 import { UpdateStatus } from './updates/UpdateStatus';
@@ -75,7 +74,6 @@ export function StatusBar() {
       {isTerminalConnected && <span className="status-cell" title={status?.isTradeAllowed && status.capabilities?.trading ? 'This account can submit orders.' : 'Orders are unavailable for this connection or account.'}>{status?.isTradeAllowed && status.capabilities?.trading ? 'Trading enabled' : 'Read only'}</span>}
       {isSigningIn ? <SigningIn signIn={signIn} className="status-cell" /> : <span className="status-cell">{account ? `${account.login} ${account.server}` : 'Default'}</span>}
       <TradeActivity />
-      <JournalingStatus />
       <SyncStatus />
       <UpdateStatus />
       {bar && (

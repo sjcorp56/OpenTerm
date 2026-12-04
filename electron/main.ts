@@ -3,7 +3,6 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { exchangeEnvironment, isExchangePlatform, platforms, type Account, type AccountProfile, type AccountSignIn, type ExchangeLogin, type ExchangePlatform, type Platform, type TerminalEvent, type TerminalMethod, type ConnectionSettings, type JournalEntry } from '../shared/protocol';
-import type { JournalingEvent, JournalingMethod } from '../shared/journaling';
 import { loadSettings, saveSettings } from './settings';
 import { migrateLegacyProfile } from './legacy-migration';
 import { Mt5WebLink } from './mt5-web-link';
@@ -21,16 +20,12 @@ import { AppZoom } from './app-zoom';
 import { WindowBounds } from './window-bounds';
 import { isZoomStep } from '../shared/zoom';
 import { AutomationHost } from './automation-host';
-import type { AutomationEvent, AutomationMethod } from '../shared/automation';
-import { orderType } from '../shared/protocol';
+import type { AutomationEvent, AutomationMethod, RiskOrderRequest } from '../shared/automation';
 import { parseSettings } from './connection-settings';
 import { BrokerDirectory } from './broker-directory';
 import { DeviceIdentity, navigatorPlatform } from './device-identity';
 import { exchangeAccountId, type AccountRegistry } from './account-registry';
 import type { TerminalMethods } from '../shared/protocol';
-import { JournalingService } from './journaling';
-import { findConnectLink, protocolScheme } from './journaling-links';
-import { accountKey } from './journaling-store';
 import { autoUpdater, DebUpdater } from 'electron-updater';
 import { UpdateService } from './updater';
 import type { UpdateMethod, UpdateState } from '../shared/updates';
@@ -54,7 +49,6 @@ const mt5 = createLink();
 const direct = new UiLink(mt5);
 const hyperliquid = new HyperliquidFeed();
 let automation: AutomationHost | undefined;
-let journaling: JournalingService | undefined;
 let updates: UpdateService | undefined;
 let sync: SyncService | undefined;
 const syncSources = new RendererSources({
@@ -66,10 +60,8 @@ const syncSources = new RendererSources({
 });
 let isSyncFlushed = false;
 let isChanging = false;
-let isWindowLoaded = false;
 let uiAccount: Account | null = null;
 let signIn: AccountSignIn | null = null;
-const pendingLinks: string[] = [];
 let activeAccount: string | null = null;
 let accounts: AccountRegistry | undefined;
 let window: BrowserWindow | undefined;
@@ -91,10 +83,6 @@ async function saveFile(name: string, contents: string): Promise<string | null> 
   return filePath;
 }
 
-function sendJournaling(event: JournalingEvent, data: unknown): void {
-  window?.webContents.send('journaling:event', event, data);
-}
-
 function sendUpdate(state: UpdateState): void {
   window?.webContents.send('updates:event', 'state', state);
 }
@@ -106,23 +94,10 @@ async function confirmRestart(version: string): Promise<boolean> {
     defaultId: 0,
     cancelId: 1,
     message: `Restart to install OpenTerm5 ${version}?`,
-    detail: 'The trade copier, signal API and equity guards stop while OpenTerm5 restarts, and run again once it opens. If you choose Later, the update installs when you quit.',
+    detail: 'If you choose Later, the update installs when you quit.',
   };
   const { response } = window ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options);
   return response === 0;
-}
-
-// Protocol links can arrive before the service has loaded or the page can show a prompt.
-function deliverLinks(): void {
-  if (!journaling || !isWindowLoaded) return;
-  for (const link of pendingLinks.splice(0)) void journaling.receiveLink(link);
-}
-
-function receiveLink(link: string): void {
-  pendingLinks.push(link);
-  if (window?.isMinimized()) window.restore();
-  window?.focus();
-  deliverLinks();
 }
 
 const pool = new SessionPool(direct, (accountId) => {
@@ -134,7 +109,6 @@ function leaveAccount(): void {
   const previous = activeAccount;
   activeAccount = null;
   uiAccount = null;
-  journaling?.setActive(null);
   pool.afterUiChange(null, previous);
   sync?.presenceChanged();
 }
@@ -255,10 +229,6 @@ function createWindow(): void {
   window.on('focus', () => sync?.setFocused(true));
   window.on('blur', () => sync?.setFocused(false));
   zoom.attach(window.webContents, process.platform === 'darwin');
-  window.webContents.on('did-finish-load', () => {
-    isWindowLoaded = true;
-    deliverLinks();
-  });
   // macOS hides the window controls in full screen, so the app bar stops leaving room for them.
   const sendFullScreen = () => send('fullScreen', !!window?.isFullScreen());
   window.on('enter-full-screen', sendFullScreen);
@@ -437,7 +407,6 @@ async function loginAccount(params: TerminalMethods['account.login'][0]) {
   uiAccount = account;
   uiLoginAt = Date.now();
   sync?.presenceChanged();
-  journaling?.setActive(account);
   return account;
 }
 
@@ -540,12 +509,6 @@ ipcMain.handle('terminal:request', async (_event, method: TerminalMethod, params
     if (method === 'feeds.unsubscribe') return { result: hyperliquid.unsubscribe(params as TerminalMethods['feeds.unsubscribe'][0]) };
     if (method === 'order.send' && isChanging) throw new Error('Account connection is changing. Send the order again after login completes.');
     await settledConnection();
-    if (method === 'order.send') {
-      const request = params as TerminalMethods['order.send'][0];
-      const isOpening = request.action === 'pending' || request.action === 'deal' && !request.position && !!orderType(request.type ?? '');
-      const blocked = isOpening ? await automation?.canOpen(activeAccount, request.symbol, request.volume) : null;
-      if (blocked) throw new Error(blocked);
-    }
     return { result: await direct.request(method, params as never) };
   } catch (error) {
     return { error: { code: 0, message: (error as Error).message } };
@@ -555,15 +518,9 @@ ipcMain.handle('terminal:link', () => direct.state);
 ipcMain.handle('automation:request', async (_event, method: AutomationMethod, params: unknown) => {
   try {
     if (!automation) throw new Error('Automation is still starting');
+    if (!['preferences.risk', 'preferences.setRisk', 'manager.risk', 'manager.bulk'].includes(method)) throw new Error('This feature is no longer available.');
+    if (method === 'manager.risk' && (params as RiskOrderRequest).management) throw new Error('Automatic trade management is no longer available.');
     return { result: await automation.handle(method, params) };
-  } catch (error) {
-    return { error: { code: 0, message: (error as Error).message } };
-  }
-});
-ipcMain.handle('journaling:request', async (_event, method: JournalingMethod, params: unknown) => {
-  try {
-    if (!journaling) throw new Error('Journaling is still starting');
-    return { result: await journaling.handle(method, params as never) };
   } catch (error) {
     return { error: { code: 0, message: (error as Error).message } };
   }
@@ -611,28 +568,14 @@ hyperliquid.on('journal', (message: string) => journal(message, 'Hyperliquid'));
 direct.on('event', (event: TerminalEvent, data: unknown) => {
   send(event, data);
   pool.forwardUi(event, data);
-  // Mid-switch snapshots can still describe the account being left; login reports the new one.
-  if (!isChanging) journaling?.onTerminal(event, data);
-});
-
-// macOS delivers protocol links as an event, possibly before the app is ready.
-app.on('open-url', (event, url) => {
-  event.preventDefault();
-  receiveLink(url);
 });
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  if (app.isPackaged) app.setAsDefaultProtocolClient(protocolScheme);
-  else if (process.argv[1]) app.setAsDefaultProtocolClient(protocolScheme, process.execPath, [path.resolve(process.argv[1])]);
-  const startupLink = findConnectLink(process.argv);
-  if (startupLink) pendingLinks.push(startupLink);
-  app.on('second-instance', (_event, argv) => {
+  app.on('second-instance', () => {
     window?.isMinimized() && window.restore();
     window?.focus();
-    const link = findConnectLink(argv);
-    if (link) receiveLink(link);
   });
   app.whenReady().then(async () => {
     installMenu();
@@ -642,22 +585,10 @@ if (!app.requestSingleInstanceLock()) {
     await device.load();
     try { accounts = await loadAccounts(() => sync?.noteLocalChange()); }
     catch { journal('Saved accounts could not be loaded. Log in manually.', 'Accounts'); }
-    const journalingSession = session.fromPartition('journaling');
-    journaling = new JournalingService({
-      file: path.join(app.getPath('userData'), 'journaling.json'),
-      cipher: secretCipher,
-      fetch: (url, init) => journalingSession.fetch(url, init),
-      deviceName: os.hostname(),
-      send: sendJournaling,
-      journal: (message) => journal(message, 'Journaling'),
-      openExternal: (url) => shell.openExternal(url),
-      history: async (key, from, to) => {
-        await settledConnection();
-        if (!uiAccount || accountKey(uiAccount.login, uiAccount.server) !== key) throw new Error('The account changed during the sync.');
-        return direct.request('history.get', { from, to });
-      },
+    automation = new AutomationHost({
+      pool, userData: app.getPath('userData'), cipher: secretCipher, appVersion: app.getVersion(), accounts: () => accounts, send: sendAutomation, journal, saveFile,
+      clientId: () => device.clientId.toString('hex'),
     });
-    await journaling.init();
     // Before the automatic login, which first asks whether the account is open on another computer.
     // Its own in-memory session, so no cookie from any other site ever rides along to GitHub.
     const syncSession = session.fromPartition('sync');
@@ -675,7 +606,7 @@ if (!app.requestSingleInstanceLock()) {
       sources: () => [
         ...mainSyncSources({
           accounts: () => accounts, automation: () => automation, device, onAccountsChanged: () => send('accounts', accountProfiles()), journal: (message) => journal(message, 'Sync'),
-        }),
+        }).filter((source) => source.kind !== 'webhookSecrets'),
         ...syncSources.sources(),
       ],
       liveAccounts,
@@ -715,12 +646,6 @@ if (!app.requestSingleInstanceLock()) {
         journal(`Automatic login failed: ${(error as Error).message}. Log in manually.`, 'Accounts');
       }
     }
-    automation = new AutomationHost({
-      pool, userData: app.getPath('userData'), cipher: secretCipher, appVersion: app.getVersion(), accounts: () => accounts, send: sendAutomation, journal, saveFile,
-      clientId: () => device.clientId.toString('hex'),
-      onSecretsSaved: () => sync?.noteLocalChange(),
-    });
-    await automation.init();
     // Squirrel.Mac only installs signed builds, so macOS checks and links to the release page.
     const isMac = process.platform === 'darwin';
     updates = new UpdateService({
@@ -760,7 +685,6 @@ app.on('before-quit', (event) => {
   updates?.shutdown();
   sync?.shutdown();
   void automation?.shutdown();
-  journaling?.shutdown();
   pool.shutdown();
   hyperliquid.stop();
   direct.disconnect();

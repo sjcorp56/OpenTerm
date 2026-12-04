@@ -36,7 +36,6 @@ test('analysis mode refuses trade tickets but keeps charting dialogs', () => {
   workspace.set({ isAnalysisMode: true, dialog: null });
   openDialog({ kind: 'order', symbol: 'EURUSD' });
   openDialog({ kind: 'modifyPosition', ticket: 1 });
-  openDialog({ kind: 'manage', ticket: 1 });
   assert.equal(workspace.get().dialog, null);
   openDialog({ kind: 'alerts' });
   assert.deepEqual(workspace.get().dialog, { kind: 'alerts' });
@@ -47,7 +46,7 @@ test('analysis mode refuses trade tickets but keeps charting dialogs', () => {
 });
 
 test('entering analysis mode leaves trading state behind but keeps charting state', () => {
-  workspace.set({ isAnalysisMode: false, page: 'copier', tool: 'riskOrder', depthSymbol: 'EURUSD', dialog: { kind: 'order', symbol: 'EURUSD' } });
+  workspace.set({ isAnalysisMode: false, page: 'trading', tool: 'riskOrder', depthSymbol: 'EURUSD', dialog: { kind: 'order', symbol: 'EURUSD' } });
   toggleAnalysisMode();
   let state = workspace.get();
   assert.equal(state.isAnalysisMode, true);

@@ -1,7 +1,6 @@
 import { Component } from 'react';
 import { alertConditions } from '../lib/price-alerts-model';
 import { priceAlerts } from '../lib/price-alerts';
-import { openDialog } from '../lib/workspace';
 
 export class PriceAlertNotice extends Component<Record<string, never>, { message: string }> {
   state = { message: '' };
@@ -20,6 +19,6 @@ export class PriceAlertNotice extends Component<Record<string, never>, { message
   componentWillUnmount(): void { this.unsubscribe?.(); }
 
   render() {
-    return this.state.message ? <aside className="price-alert-notice" role="status" aria-live="polite"><strong>Price alert</strong><span>{this.state.message}</span><button onClick={() => openDialog({ kind: 'alerts' })}>View alerts</button><button aria-label="Dismiss price alert" onClick={() => this.setState({ message: '' })}>×</button></aside> : null;
+    return this.state.message ? <aside className="price-alert-notice" role="status" aria-live="polite"><strong>Price alert</strong><span>{this.state.message}</span><button aria-label="Dismiss price alert" onClick={() => this.setState({ message: '' })}>×</button></aside> : null;
   }
 }

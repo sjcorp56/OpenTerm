@@ -12,7 +12,7 @@ test('a market order carries the stop in the chosen unit and targets as R multip
   assert.deepEqual(request.takeProfitR, [1, 2]);
   assert.equal(request.comment, 'scalp');
   assert.equal(request.commissionPerLot, undefined);
-  assert.equal(request.management?.isBreakEvenAfterFirstTarget, true);
+  assert.equal(request.management, undefined);
 });
 
 test('pending entries use the entry price, and no stop means no targets', () => {
@@ -23,8 +23,7 @@ test('pending entries use the entry price, and no stop means no targets', () => 
   assert.equal(request.stopLoss, undefined);
   assert.equal(request.takeProfitR, undefined);
   assert.equal(request.commissionPerLot, 7);
-  assert.deepEqual(request.management?.trailing, { startPoints: 30, distancePoints: 30, stepPoints: 10 });
-  assert.equal(request.management?.breakEvenR, 1);
+  assert.equal(request.management, undefined);
   assert.equal(orderTypeFor('sell', 'stop'), 'sellStop');
 });
 
@@ -53,6 +52,7 @@ test('saved preferences are checked field by field', () => {
   assert.equal(restored.closePercent, defaultAssistantPreferences.closePercent);
   assert.equal(restored.targets, '3');
   assert.equal(restored.isStealth, false);
+  assert.equal(restoreAssistantPreferences({ tab: 'manage' }).tab, 'trade');
   assert.deepEqual(restoreAssistantPreferences(null), defaultAssistantPreferences);
 });
 

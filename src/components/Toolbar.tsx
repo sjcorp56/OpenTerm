@@ -3,20 +3,16 @@ import { newOrder, setChartType, setTimeframe, showSymbol, toggleDepth, toggleFu
 import { chartInstance, chartUi } from '../lib/chart-instances';
 import { defaultSymbol } from '../lib/broker-symbols';
 import { openMenuAt } from '../lib/context-menu';
-import { indicatorFavorites } from '../lib/indicator-favorites';
-import { favoriteIndicatorItems, toggleIndicatorsDialog } from '../lib/indicator-menu';
 import { timeframeFavorites, timeframeMenuItems, toolbarTimeframes } from '../lib/timeframe-favorites';
 import { session, signingIn } from '../lib/session';
 import { useStore } from '../lib/store';
 import { useWatchedSpecs } from '../lib/watchlists';
 import { drawingSyncs } from '../lib/chart-layouts';
 import { visibleChartIds } from '../lib/chart-tabs';
-import { exitReplay, replay, setReplayMode, startReplay } from '../lib/replay';
-import { replayModes } from '../lib/replay-model';
 import { replayTradingHint, useIsReplayingChart } from '../lib/replay-session';
-import { enterBacktestMode, exitBacktestMode, useIsBacktestingChart } from '../lib/backtest/runtime';
+import { useIsBacktestingChart } from '../lib/backtest/runtime';
 import { drawingSyncMenuItems, newLayoutMenuItems } from '../lib/layout-menu';
-import { activeChart, activeTab, chartTypes, openChart, openDialog, toggleAnalysisPositions, workspace, type ChartType, type WorkspaceState } from '../lib/workspace';
+import { activeChart, activeTab, chartTypes, openChart, toggleAnalysisPositions, workspace, type ChartType, type WorkspaceState } from '../lib/workspace';
 import { LayoutPicker } from './chart/LayoutPicker';
 import type { MenuItem } from './MenuBar';
 import { SymbolSearch } from './SymbolSearch';
@@ -57,23 +53,6 @@ export function ToolButton({ hint, icon, text, isActive, isPrimary, isDisabled, 
       {text && <span className="tool-text">{text}</span>}
       {hasMenu && <Icon name="chevron" size={12} />}
     </button>
-  );
-}
-
-interface IndicatorsButtonProps {
-  chartId: string | undefined;
-}
-
-// TradingView's pair: the button toggles the Indicators dialog, and the arrow beside it, shown
-// once something is starred, lists the favourites.
-export function IndicatorsButton({ chartId }: IndicatorsButtonProps) {
-  const hasFavorites = useStore(indicatorFavorites, (state) => state.types.length > 0);
-  const isOpen = useStore(workspace, (state) => state.dialog?.kind === 'indicators');
-  return (
-    <span className="tool-split">
-      <ToolButton icon="indicators" text="Indicators" textLevel={2} isActive={isOpen} hint={{ title: 'Indicators', shortcut: '/', description: 'Every indicator in one place: built-in studies, MetaTrader formulas and Pine scripts.' }} onClick={toggleIndicatorsDialog} />
-      {hasFavorites && <ToolButton hasMenu hint={{ title: 'Favorite Indicators', description: 'The indicators you starred in the Indicators dialog.' }} onClick={(event) => menuBelow(event, favoriteIndicatorItems(chartId))} />}
-    </span>
   );
 }
 
@@ -193,40 +172,6 @@ function PanelsMenu({ isAnalysis }: PanelsMenuProps) {
   return <ToolButton icon="panels" hasMenu hint={{ title: 'Panels', description: 'Show or hide the watchlist, data window, toolbox and other panels.' }} onClick={(event) => menuBelow(event, items)} />;
 }
 
-interface ReplayButtonProps {
-  isDisabled: boolean;
-}
-
-// In a multi-chart tab the mode menu beside it chooses between replaying every chart on one clock
-// and replaying the active chart alone.
-function ReplayButton({ isDisabled }: ReplayButtonProps) {
-  const tab = useStore(workspace, activeTab);
-  const mode = useStore(workspace, (state) => state.replayMode);
-  const isReplaying = useStore(replay, (state) => !!state.session && state.session.purpose === 'replay' && state.session.tabId === tab?.id);
-  // A backtest runs its own clock; bar replay waits until it ends.
-  const isBacktesting = useStore(replay, (state) => state.session?.purpose === 'backtest');
-  const isMultiChart = !!tab && visibleChartIds(tab).length > 1;
-  const modes: MenuItem[] = replayModes.map((candidate) => ({ label: candidate.label, isChecked: candidate.key === mode, action: () => setReplayMode(candidate.key) }));
-  const current = replayModes.find((candidate) => candidate.key === mode) ?? replayModes[0];
-  return (
-    <>
-      <ToolButton icon="replay" text="Replay" textLevel={1} isActive={isReplaying} isDisabled={isDisabled || isBacktesting} hint={{ title: 'Bar Replay', description: isBacktesting ? 'End the backtest session to use bar replay.' : isMultiChart ? `Hide the later bars and play forward from a bar you pick. ${current.description}` : 'Hide the later bars and play the chart forward from a bar you pick.' }} onClick={() => (isReplaying ? exitReplay() : startReplay())} />
-      {isMultiChart && !isBacktesting && <ToolButton hasMenu hint={{ title: `Replay: ${current.label}`, description: 'Replay every chart of the layout together, or only the active chart.' }} onClick={(event) => menuBelow(event, modes)} />}
-    </>
-  );
-}
-
-interface BacktestButtonProps {
-  isDisabled: boolean;
-}
-
-// Shows or hides the Backtest panel, where sessions start and resume and the running one is
-// analysed.
-function BacktestButton({ isDisabled }: BacktestButtonProps) {
-  const isBacktestMode = useStore(workspace, (state) => state.isBacktestMode);
-  return <ToolButton icon="backtest" text="Backtest" textLevel={1} isActive={isBacktestMode} isDisabled={isDisabled} hint={{ title: isBacktestMode ? 'Leave Backtest Mode' : 'Backtest Mode', description: isBacktestMode ? 'End any session and go back to the layout you had.' : 'Switch the interface to backtesting: replay history and trade it on a simulated account, with the session statistics beside the charts.' }} onClick={() => (isBacktestMode ? exitBacktestMode() : enterBacktestMode())} />;
-}
-
 // TradingView shows drawing sync only where there is another chart to sync with.
 function DrawingSyncMenu() {
   const isMultiChart = useStore(workspace, (state) => { const tab = activeTab(state); return !!tab && visibleChartIds(tab).length > 1; });
@@ -248,7 +193,7 @@ function TradingActions() {
   return (
     <ToolGroup label="Trading">
       <ToolButton icon="riskOrder" isActive={tool === 'riskOrder'} isDisabled={isDataOnly} hint={{ title: 'Risk Order', description: dataOnly || 'Drag the entry, then the stop loss and take profit on the chart; the volume follows your risk setting.' }} onClick={() => workspace.set({ tool: tool === 'riskOrder' ? 'cursor' : 'riskOrder' })} />
-      <ToolButton icon="oneClick" text="One-Click" textLevel={1} isActive={isOneClickEnabled} hint={{ title: 'One-Click Trading', description: 'Buy and sell from the chart immediately, without a confirmation ticket.' }} onClick={toggleOneClick} />
+      <ToolButton icon="oneClick" text="One-Click" textLevel={1} isActive={isOneClickEnabled} hint={{ title: 'One-Click Trading', description: 'Select a direction and confirm a market order from the chart. Chart position closes do not ask for confirmation.' }} onClick={toggleOneClick} />
       <ToolButton text="New Order" isPrimary isDisabled={isDataOnly || isReplaying && !isBacktesting} hint={{ title: 'New Order', shortcut: 'F9', description: dataOnly || (isBacktesting ? 'Place a risk-sized order for the backtest with lines on the chart.' : isReplaying ? `${replayTradingHint}.` : 'Open the order ticket for the active symbol.') }} onClick={() => newOrder()} />
     </ToolGroup>
   );
@@ -276,10 +221,6 @@ export function Toolbar() {
       <span className="toolbar-divider" />
       <ToolGroup label="Chart">
         <ChartTypePicker />
-        <IndicatorsButton chartId={chart?.id} />
-        {!state.isBacktestMode && <ToolButton icon="alert" text="Alert" textLevel={1} hint={{ title: 'Price Alerts', description: 'Get notified when price reaches a level.' }} onClick={() => openDialog({ kind: 'alerts' })} />}
-        {!state.isBacktestMode && <ReplayButton isDisabled={!ui} />}
-        <BacktestButton isDisabled={!ui} />
       </ToolGroup>
       <span className="toolbar-divider" />
       <ToolGroup label="Edit">
@@ -292,7 +233,7 @@ export function Toolbar() {
       {!isAnalysis && <TradingActions />}
       {!isAnalysis && <span className="toolbar-divider" />}
       <ToolGroup label="View">
-        <ToolButton icon="objectTree" isActive={!!ui?.isObjectTreeShown} isDisabled={!ui} hint={{ title: 'Object Tree', description: 'List the indicators and drawings on the chart.' }} onClick={() => engine()?.toggleObjectTree()} />
+        <ToolButton icon="objectTree" isActive={!!ui?.isObjectTreeShown} isDisabled={!ui} hint={{ title: 'Object Tree', description: 'List the drawings on the chart.' }} onClick={() => engine()?.toggleObjectTree()} />
         <ToolButton icon="chartSettings" isDisabled={!ui} hint={{ title: 'Chart Settings', description: 'Colours, status line, scales and appearance of the active chart.' }} onClick={() => engine()?.openChartSettings()} />
         <ToolButton icon="camera" isDisabled={!hasChart} hint={{ title: 'Save Chart Image' }} onClick={() => window.dispatchEvent(new Event('openterm:chart-image'))} />
         <PanelsMenu isAnalysis={isAnalysis} />

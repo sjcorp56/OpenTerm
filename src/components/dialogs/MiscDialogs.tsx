@@ -8,7 +8,6 @@ import { closeDialog } from '../../lib/workspace';
 import { Dialog } from './Dialog';
 import { BrokerServerField } from './BrokerServerField';
 import { ExchangeLoginForm } from './ExchangeLoginForm';
-import { JournalingPlatformField } from '../journaling/JournalingPlatformField';
 import { UpdateOptionsField } from '../updates/UpdateOptionsField';
 import { SigningIn } from '../ui/SigningIn';
 import { InfoTip } from '../ui/InfoTip';
@@ -104,7 +103,6 @@ export function ConnectionDialog() {
             Apply and reconnect
           </button>
         </div>
-        <JournalingPlatformField />
         <UpdateOptionsField />
       </div>
     </Dialog>

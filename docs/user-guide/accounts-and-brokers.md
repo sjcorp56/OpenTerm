@@ -206,7 +206,7 @@ passwords. Otherwise it stays in memory until you quit.
   market price (about 1% for BTC): a buy limit cannot be far above the price, nor a sell limit far
   below it. OpenTerm5 tells you the limit before sending. To enter beyond it, use a stop order.
   Orders Bybit refuses are listed in the Journal with what was sent.
-- **Not available yet:** market depth, order expiry, close by, and Journaling sync.
+- **Not available yet:** market depth, order expiry and close by.
 
 ## Binance accounts
 
@@ -248,4 +248,4 @@ that:
 - **Limit prices stay within Binance's band around the mark price** (5% on BTCUSDT); OpenTerm5 tells
   you the limit before sending.
 - **History covers the last three months**, which is what Binance keeps.
-- **Not available yet:** market depth, order expiry, close by, COIN-M contracts and Journaling sync.
+- **Not available yet:** market depth, order expiry, close by and COIN-M contracts.

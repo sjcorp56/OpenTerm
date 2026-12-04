@@ -7,7 +7,6 @@ import { Store } from './store';
 export const assistantTabs = [
   { key: 'trade', label: 'Trade' },
   { key: 'close', label: 'Close' },
-  { key: 'manage', label: 'Manage' },
 ] as const;
 
 export type AssistantTab = (typeof assistantTabs)[number]['key'];
@@ -161,12 +160,6 @@ export function assistantRequest({ side, symbol, risk, preferences, price }: Ass
     ...(hasStop && targets.length ? { takeProfitR: targets } : {}),
     ...(comment ? { comment } : {}),
     ...(risk.commissionPerLot > 0 ? { commissionPerLot: risk.commissionPerLot } : {}),
-    management: {
-      isStealth: preferences.isStealth,
-      isBreakEvenAfterFirstTarget: preferences.isBreakEvenAfterFirst && targets.length > 1,
-      ...(preferences.breakEvenR > 0 ? { breakEvenR: preferences.breakEvenR } : {}),
-      ...(preferences.trailing > 0 ? { trailing: { startPoints: preferences.trailing, distancePoints: preferences.trailing, stepPoints: 10 } } : {}),
-    },
   };
 }
 

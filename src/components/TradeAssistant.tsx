@@ -17,7 +17,7 @@ import { assistantEntry, assistantPlan, assistantPreferences, assistantRequest, 
 import { activeChart, workspace } from '../lib/workspace';
 import { Panel } from './Panel';
 import { SymbolName } from './SymbolName';
-import { NumberField, Segmented, SelectField, Switch, TextField } from './ui/Controls';
+import { NumberField, Segmented, SelectField, TextField } from './ui/Controls';
 
 interface Outcome {
   text: string;
@@ -204,6 +204,7 @@ function TradeSection({ symbol, venue, canTrade, onOutcome }: SectionProps) {
       <div className="assistant-grid">
         <SelectField label="Risk" value={risk.mode} options={plannerRiskModes} onChange={(value) => setRiskPreferences({ mode: value })} />
         <NumberField label="Amount" value={risk.value} step={risk.mode === 'money' ? 10 : 0.1} suffix={risk.mode === 'money' ? currency : mode.unit} onChange={(value) => setRiskPreferences({ value })} />
+        <NumberField label="Commission per lot" value={risk.commissionPerLot} step={0.5} suffix={currency} hint="Round turn, counted inside the risk. Shared with the chart planner." onChange={(commissionPerLot) => setRiskPreferences({ commissionPerLot })} />
         <SelectField label="Stop in" value={preferences.unit} options={distanceUnits} onChange={(unit) => setPreferences({ unit })} />
         <NumberField label="Stop loss" value={preferences.stop} step={preferences.unit === 'price' ? 10 ** -digits : 1} hint="0 places no stop." onChange={(stop) => setPreferences({ stop })} />
         <TextField label="Targets (R)" value={preferences.targets} placeholder="2" hint="1, 2, 3 takes profit in parts." onChange={(targets) => setPreferences({ targets })} />
@@ -303,26 +304,6 @@ function CloseSection({ symbol, venue, canTrade, onOutcome }: SectionProps) {
   );
 }
 
-interface ManageSectionProps {
-  venue: Venue;
-}
-
-function ManageSection({ venue }: ManageSectionProps) {
-  const preferences = useStore(assistantPreferences, (state) => state);
-  const risk = useStore(riskPreferences, (state) => state);
-  const currency = venue.account?.currency ?? '';
-  return (
-    <div className="assistant-section">
-      <p className="is-muted">{venue.kind === 'backtest' ? 'Applies to trades placed from the Trade Assistant. The backtest manages them bar by bar, as OpenTerm5 does live.' : 'Applies to trades placed from the Trade Assistant. OpenTerm5 manages them while it runs.'}</p>
-      <Switch label="Break-even after first target" hint="With several targets, later parts move their stop to entry when the first fills." isOn={preferences.isBreakEvenAfterFirst} onChange={(isBreakEvenAfterFirst) => setPreferences({ isBreakEvenAfterFirst })} />
-      <NumberField label="Break-even at" value={preferences.breakEvenR} step={0.25} suffix="R" hint="Moves the stop to entry at this profit. 0 is off." onChange={(breakEvenR) => setPreferences({ breakEvenR })} />
-      <NumberField label="Trailing stop" value={preferences.trailing} step={10} suffix="pts" hint="Starts once in profit by the same distance. 0 is off." onChange={(trailing) => setPreferences({ trailing })} />
-      <Switch label="Hidden stops" hint="Stop and targets stay in OpenTerm5 and close at market; the broker sees none." isOn={preferences.isStealth} onChange={(isStealth) => setPreferences({ isStealth })} />
-      <NumberField label="Commission per lot" value={risk.commissionPerLot} step={0.5} suffix={currency} hint="Round turn, counted inside the risk. Shared with the chart planner." onChange={(commissionPerLot) => setRiskPreferences({ commissionPerLot })} />
-    </div>
-  );
-}
-
 export function TradeAssistant() {
   const tab = useStore(assistantPreferences, (state) => state.tab);
   const chart = useStore(workspace, activeChart);
@@ -351,7 +332,6 @@ export function TradeAssistant() {
           {!isDataOnly && isReplaying && !isBacktesting && <p className="assistant-outcome is-bad">{replayTradingHint}.</p>}
           {tab === 'trade' && !isDataOnly && <TradeSection symbol={symbol} venue={venue} canTrade={canTrade} onOutcome={setOutcome} />}
           {tab === 'close' && !isDataOnly && <CloseSection symbol={symbol} venue={venue} canTrade={canTrade} onOutcome={setOutcome} />}
-          {tab === 'manage' && <ManageSection venue={venue} />}
           {outcome && (
             <p className={`assistant-outcome${outcome.isGood === true ? ' is-good' : outcome.isGood === false ? ' is-bad' : ''}`} role="status">
               {outcome.text}

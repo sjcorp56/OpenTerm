@@ -1,5 +1,7 @@
 # Signal API
 
+> Historical guide: the Signal API is no longer available.
+
 The signal API turns HTTP requests into trades. It is designed for TradingView alerts, trading bots
 and scripts. Configure it in the **Signals** workspace (Ctrl+3).
 

@@ -8,7 +8,7 @@ import { session } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { useRiskPreview } from '../../lib/risk-preview';
 import { riskTicketStorageKeys as storageKeys } from '../../lib/risk-preferences';
-import { NumberField, Segmented, SelectField, Switch, TextField } from '../ui/Controls';
+import { NumberField, Segmented, SelectField, TextField } from '../ui/Controls';
 import { LeverageField } from './LeverageField';
 
 interface RiskTicketProps {
@@ -98,12 +98,6 @@ function RiskTicketForm({ symbol, canTrade, market, onResult }: RiskTicketFormPr
     ...(preferences.stop > 0 ? { stopLoss: { unit: preferences.unit, value: preferences.stop } } : {}),
     ...(multiples.length && preferences.stop > 0 ? { takeProfitR: multiples } : {}),
     commissionPerLot: isExchange ? undefined : preferences.commission || undefined,
-    management: {
-      isStealth: preferences.isStealth,
-      isBreakEvenAfterFirstTarget: preferences.isBreakEvenAfterFirst && multiples.length > 1,
-      ...(preferences.breakEvenR > 0 ? { breakEvenR: preferences.breakEvenR } : {}),
-      ...(preferences.trailing > 0 ? { trailing: { startPoints: preferences.trailing, distancePoints: preferences.trailing, stepPoints: 10 } } : {}),
-    },
   };
   const { preview, problem } = useRiskPreview(request, `${entry === 'market' ? `${tick?.bid}:${tick?.ask}` : tick?.bid === undefined}:${leverageVersion}`);
 
@@ -140,15 +134,6 @@ function RiskTicketForm({ symbol, canTrade, market, onResult }: RiskTicketFormPr
           ? <LeverageField symbol={symbol} suggested={preview?.safeLeverage} onChanged={() => setLeverageVersion((version) => version + 1)} />
           : <NumberField label="Commission per lot" value={preferences.commission} step={0.5} suffix={currency} hint="Round turn. Counted inside the risk." onChange={(commission) => set({ commission })} />}
       </div>
-      <details className="reference">
-        <summary>Management</summary>
-        <div className="form-grid">
-          <Switch label="Break-even after first target" hint="Later legs move to entry when the first target fills." isOn={preferences.isBreakEvenAfterFirst} onChange={(isBreakEvenAfterFirst) => set({ isBreakEvenAfterFirst })} />
-          <NumberField label="Break-even at" value={preferences.breakEvenR} step={0.25} suffix="R" hint="0 is off." onChange={(breakEvenR) => set({ breakEvenR })} />
-          <NumberField label="Trailing stop" value={preferences.trailing} step={10} suffix="pts" hint="Starts once in profit by the same distance. 0 is off." onChange={(trailing) => set({ trailing })} />
-          <Switch label="Hidden stops" hint="Stop and targets stay in OpenTerm5 and close at market; the broker sees none. Only while the app runs." isOn={preferences.isStealth} onChange={(isStealth) => set({ isStealth })} />
-        </div>
-      </details>
       <div className={`risk-preview${problem ? ' is-bad' : ''}`} aria-live="polite">
         {problem ? <span>{problem}</span> : preview ? (
           <>

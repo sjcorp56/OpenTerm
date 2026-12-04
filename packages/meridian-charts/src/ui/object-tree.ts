@@ -19,7 +19,7 @@ export interface ObjectTreeActions {
   remove: (kind: 'study' | 'drawing', id: string) => void;
 }
 
-// The object tree: every study and drawing on the chart, with visibility, lock and remove.
+// The object tree lists drawings with visibility, lock and remove controls.
 export class ObjectTree {
   private readonly panel: HTMLElement;
   private readonly list: HTMLElement;
@@ -45,9 +45,8 @@ export class ObjectTree {
     this.panel.remove();
   }
 
-  update(studies: TreeItem[], drawings: TreeItem[]): void {
+  update(_studies: TreeItem[], drawings: TreeItem[]): void {
     this.list.replaceChildren();
-    this.group('Indicators', 'study', studies);
     this.group('Drawings', 'drawing', drawings);
   }
 

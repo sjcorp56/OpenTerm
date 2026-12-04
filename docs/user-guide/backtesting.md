@@ -10,8 +10,7 @@ simulated account is separate from the real one, which stays in the Toolbox thro
 
 ## Backtest mode
 
-Backtesting has its own mode beside Trade and Analysis. Choose **Backtest** in the mode switch at the
-top right, click **Backtest** in the chart toolbar, or use **View > Backtest Mode**. The whole
+Backtesting has its own mode beside Trade and Analysis. Choose **View > Backtest Mode**. The whole
 interface changes for it:
 
 - a chart-first layout, as in Analysis mode: no workspace tabs, Toolbox, Navigator or live trading
@@ -25,8 +24,8 @@ Before a session runs, the panel lists your recent sessions with their result (d
 click **Resume**, to carry on where it stopped), and the floating bar and the panel both offer
 **New Session**. **Tools > Backtest Sessions...** manages them all (rename, restart, delete).
 
-Leaving Backtest mode, by choosing Trade or Analysis, clicking **Backtest** again, **Leave Mode**,
-or ending the session, saves any running session and puts your previous layout back: the mode, the
+Leaving Backtest mode via **View > Backtest Mode**, **Leave Mode**, or by ending the session saves
+any running session and puts your previous layout back: the mode, the
 watchlist and the Backtest panel return to how they were, even if OpenTerm5 was closed during the
 session.
 

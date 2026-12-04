@@ -123,7 +123,7 @@ test('a backtest runs its own clock, and risk orders trade it as the live trade 
 
 test('Backtest mode switches the interface before any session, and another mode switches it back', async () => {
   const [runtime, , , { workspace }] = await modules;
-  workspace.set({ isAnalysisMode: false, isMarketWatchShown: true, isBacktestPanelShown: false, isBacktestMode: false, page: 'copier' });
+  workspace.set({ isAnalysisMode: false, isMarketWatchShown: true, isBacktestPanelShown: false, isBacktestMode: false, page: 'trading' });
   runtime.chooseMode('backtest');
   assert.deepEqual([workspace.get().isBacktestMode, workspace.get().isAnalysisMode, workspace.get().isMarketWatchShown, workspace.get().isBacktestPanelShown, workspace.get().page], [true, true, false, true, 'trading']);
   assert.equal(runtime.backtest.get().activeId, null, 'no session yet');

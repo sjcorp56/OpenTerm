@@ -1,7 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { TerminalEvent, TerminalMethod, ConnectionSettings, TerminalApi } from '../shared/protocol';
 import type { AutomationApi, AutomationEvent, AutomationMethod } from '../shared/automation';
-import type { JournalingApi, JournalingEvent, JournalingMethod } from '../shared/journaling';
 import type { UpdateApi, UpdateEvent, UpdateMethod } from '../shared/updates';
 import type { SyncApi, SyncEvent, SyncMethod, SyncSourceRequest } from '../shared/sync';
 import type { ZoomStep } from '../shared/zoom';
@@ -35,7 +34,6 @@ async function invoke(name: string, method: string, params: unknown) {
 
 const onTerminal = channel('terminal:event');
 const onAutomation = channel('automation:event');
-const onJournaling = channel('journaling:event');
 const onUpdates = channel('updates:event');
 const onSync = channel('sync:event');
 
@@ -53,11 +51,6 @@ const automation: AutomationApi = {
   request: (method: AutomationMethod, params: unknown) => invoke('automation:request', method, params),
   on: (event: AutomationEvent, listener: (data: never) => void) => onAutomation(event, listener),
 } as AutomationApi;
-
-const journaling: JournalingApi = {
-  request: (method: JournalingMethod, params: unknown) => invoke('journaling:request', method, params),
-  on: (event: JournalingEvent, listener: (data: never) => void) => onJournaling(event, listener),
-} as JournalingApi;
 
 const updates: UpdateApi = {
   request: (method: UpdateMethod, params: unknown) => invoke('updates:request', method, params),
@@ -82,6 +75,5 @@ const sync: SyncApi = {
 
 contextBridge.exposeInMainWorld('terminal', api);
 contextBridge.exposeInMainWorld('automation', automation);
-contextBridge.exposeInMainWorld('journaling', journaling);
 contextBridge.exposeInMainWorld('updates', updates);
 contextBridge.exposeInMainWorld('sync', sync);

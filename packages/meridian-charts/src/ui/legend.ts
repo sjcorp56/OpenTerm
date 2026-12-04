@@ -1,4 +1,3 @@
-import { iconSvg } from './icons';
 import { element } from './styles';
 
 export interface LegendValue {
@@ -13,19 +12,12 @@ export interface LegendEntry {
   isHidden: boolean;
 }
 
-export interface LegendActions {
-  toggle: (id: string) => void;
-  settings: (id: string) => void;
-  remove: (id: string) => void;
-}
-
-// One pane's legend: an optional title row (symbol and OHLC on the price pane) and a row per
-// study with hide, settings and remove buttons on hover.
+// One pane's legend: an optional title row and a row per saved study.
 export class Legend {
   readonly element: HTMLElement;
   private signature = '';
 
-  constructor(host: HTMLElement, private readonly actions: LegendActions) {
+  constructor(host: HTMLElement) {
     this.element = element('div', 'mc-legend', host);
   }
 
@@ -73,20 +65,6 @@ export class Legend {
       element('span', 'mc-legend-title', row).textContent = entry.title;
       const values = element('span', 'mc-legend-values', row);
       for (let index = 0; index < entry.values.length; index++) element('span', undefined, values);
-      const actions = element('span', 'mc-legend-actions', row);
-      const add = (icon: string, label: string, action: () => void) => {
-        const button = element('button', undefined, actions);
-        button.type = 'button';
-        button.title = label;
-        button.setAttribute('aria-label', label);
-        button.innerHTML = iconSvg(icon, 18);
-        button.onclick = (event) => { event.stopPropagation(); action(); };
-        button.onpointerdown = (event) => event.stopPropagation();
-      };
-      add(entry.isHidden ? 'eye-off' : 'eye', entry.isHidden ? 'Show' : 'Hide', () => this.actions.toggle(entry.id));
-      add('settings', 'Settings', () => this.actions.settings(entry.id));
-      add('close', 'Remove', () => this.actions.remove(entry.id));
-      row.ondblclick = () => this.actions.settings(entry.id);
     }
   }
 }

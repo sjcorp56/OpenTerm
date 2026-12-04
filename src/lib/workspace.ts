@@ -66,10 +66,6 @@ export type ToolboxTab = 'trade' | 'exposure' | 'history' | 'journal';
 
 export const pages = [
   { key: 'trading', label: 'Trading', shortcut: 'Ctrl+1' },
-  { key: 'copier', label: 'Trade Copier', shortcut: 'Ctrl+2' },
-  { key: 'signals', label: 'Signals', shortcut: 'Ctrl+3' },
-  { key: 'automation', label: 'Automation', shortcut: 'Ctrl+4' },
-  { key: 'journaling', label: 'Journaling', shortcut: 'Ctrl+5' },
 ] as const;
 
 export type Page = (typeof pages)[number]['key'];
@@ -79,7 +75,6 @@ export type Dialog =
   | { kind: 'order'; symbol: string; volume?: number; type?: OrderTypeKey; price?: number; chartId?: string }
   | { kind: 'modifyPosition'; ticket: number }
   | { kind: 'closeBy'; ticket: number }
-  | { kind: 'manage'; ticket: number }
   | { kind: 'modifyOrder'; ticket: number }
   | { kind: 'symbols' }
   | { kind: 'specification'; symbol: string }
@@ -137,8 +132,7 @@ export interface WorkspaceState {
   isTradeDrawingToolbarShown: boolean;
   isOneClickEnabled: boolean;
   hasAcceptedOneClick: boolean;
-  // Analysis mode swaps the terminal chrome for a chart-first layout. Accounts, copiers, signals
-  // and automation keep running; only the controls that place or change trades are withdrawn.
+  // Analysis mode swaps the terminal chrome for a chart-first layout.
   isAnalysisMode: boolean;
   isAnalysisPositionsShown: boolean;
   // The active tab's active chart fills the layout; not saved.
@@ -231,7 +225,7 @@ function initialState(): WorkspaceState {
       const replaySpeed = replaySpeeds.find((candidate) => candidate.key === saved.replaySpeed)?.key ?? defaults.replaySpeed;
       const market = markets.find((candidate) => candidate.key === saved.market)?.key ?? defaults.market;
       const marketTabIds = Object.fromEntries(markets.flatMap(({ key }) => typeof saved.marketTabIds?.[key] === 'string' ? [[key, saved.marketTabIds[key]]] : []));
-      const restored = { ...defaults, ...saved, ...charts, market, marketTabIds, drawingSync, dock: restoreDockLayout(saved.dock), replayMode, replaySpeed, profiles: restoreProfiles(saved.profiles), templates: restoreTemplates(saved.templates), dialog: null, depthSymbol: null, tool: 'cursor' as const, isChartMaximized: false, isBacktestMode: false };
+      const restored = { ...defaults, ...saved, ...charts, page: 'trading' as const, market, marketTabIds, drawingSync, dock: restoreDockLayout(saved.dock), replayMode, replaySpeed, profiles: restoreProfiles(saved.profiles), templates: restoreTemplates(saved.templates), dialog: null, depthSymbol: null, tool: 'cursor' as const, isChartMaximized: false, isBacktestMode: false };
       if (!restored.profiles.some((profile) => profile.name === restored.activeProfile)) restored.activeProfile = 'Default';
       if (!restored.profiles.some((profile) => profile.name === 'Default')) restored.profiles = [captureProfile(restored, 'Default'), ...restored.profiles];
       if (saved.defaultChartSettings === undefined) delete restored.defaultChartSettings;
@@ -572,7 +566,7 @@ export function addIndicator(chartId: string, kind: string, params: Record<strin
   updateChart(chartId, (chart) => ({ indicators: [...chart.indicators, { id: newId(), kind, params }] }));
 }
 
-const tradeDialogs: ReadonlySet<Dialog['kind']> = new Set(['order', 'modifyPosition', 'modifyOrder', 'closeBy', 'manage']);
+const tradeDialogs: ReadonlySet<Dialog['kind']> = new Set(['order', 'modifyPosition', 'modifyOrder', 'closeBy']);
 
 export function isTradeDialog(dialog: Dialog): boolean {
   return tradeDialogs.has(dialog.kind);

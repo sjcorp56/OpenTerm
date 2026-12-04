@@ -15,6 +15,7 @@ import { useRiskPreview } from '../../lib/risk-preview';
 import { workspace } from '../../lib/workspace';
 import { assistantEntry, assistantPlan, assistantPreferences, stopForPrice, targetsForPrice } from '../../lib/trade-assistant';
 import { spreadLabels } from '../../lib/overlay-labels';
+import type { QuickTradePlan } from '../../lib/quick-trade-plan';
 import { clearPinnedTrade, focusedGroup, orderGroup, pinTrade, positionGroup, tradeFocus } from '../../lib/trade-focus';
 import { Segmented, Switch } from '../ui/Controls';
 import { useSurface } from '../ui/Surface';
@@ -81,9 +82,14 @@ interface TradeOverlayProps {
   isReplaying: boolean;
   // The chart takes part in the running backtest, so the overlay trades its simulated account.
   isBacktesting: boolean;
+  isQuickEnabled: boolean;
+  quickPlan: QuickTradePlan | null;
+  quickVolume: number;
+  isQuickSending: boolean;
+  onQuickLevel: (kind: 'sl' | 'tp', price: number | undefined) => void;
 }
 
-export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, isBacktesting }: TradeOverlayProps) {
+export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, isBacktesting, isQuickEnabled, quickPlan, quickVolume, isQuickSending, onQuickLevel }: TradeOverlayProps) {
   const view = useSurface();
   const venue = useVenue(isBacktesting);
   const tool = useStore(workspace, (state) => state.tool);
@@ -156,6 +162,31 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   const { preview, problem: previewError, setProblem: setPreviewError } = useRiskPreview(request, decision?.isMarket ? Math.round((tick?.bid ?? 0) / point / 5) : undefined, venue.previewRisk);
 
   const lines: OverlayLine[] = [];
+  if (isQuickEnabled && !isReadOnly && controller && quickPlan) {
+    const entry = tick && Number.isFinite(tick.bid) && Number.isFinite(tick.ask) && tick.bid > 0 && tick.ask >= tick.bid ? (quickPlan.side === 'buy' ? tick.ask : tick.bid) : undefined;
+    const valuation = moneyPerUnit !== null && Number.isFinite(moneyPerUnit) && moneyPerUnit > 0 ? moneyPerUnit : null;
+    const quickLevel = (kind: 'sl' | 'tp', price: number): OverlayLine => ({
+      id: `quick-${kind}`, role: kind === 'sl' ? 'stop' : 'target', price,
+      label: `${kind.toUpperCase()} ${valuation === null || entry === undefined ? '(estimate unavailable)' : '(est.)'}`,
+      title: 'Estimated price P/L in account currency; excludes fees and slippage',
+      isDraggable: !isQuickSending,
+      moneyAt: valuation === null || entry === undefined || !quickPlan ? undefined : (value) => moneyAt(quickPlan.side, entry, quickVolume, value, valuation),
+      onMove: (value) => onQuickLevel(kind, value),
+      onClose: isQuickSending ? undefined : () => onQuickLevel(kind, undefined),
+      closeLabel: `Remove ${kind.toUpperCase()}`,
+    });
+    lines.push({
+      id: 'quick-entry', role: 'entry', price: 0, isDraggable: false,
+      label: `${quickPlan.side.toUpperCase()} ${quickVolume}`,
+      title: 'Drag SL or TP. Market fills use the bid or ask, not necessarily this chart price.',
+      livePrice: {
+        getPrice: () => { const bars = controller.bars(); return bars[bars.length - 1]?.close; },
+      },
+      ghosts: isQuickSending ? [] : (['sl', 'tp'] as const).map((kind) => ({ kind, line: quickLevel(kind, quickPlan[kind] ?? entry ?? controller.bars()[controller.bars().length - 1]?.close ?? 0) })),
+    });
+    if (quickPlan?.sl !== undefined) lines.push(quickLevel('sl', quickPlan.sl));
+    if (quickPlan?.tp !== undefined) lines.push(quickLevel('tp', quickPlan.tp));
+  }
   if (hasPlan) {
     const typeLabel = decision?.type ? orderType(decision.type)!.label : 'Entry';
     lines.push({ id: 'plan-entry', role: 'entry', price: decision?.isMarket ? decision.entry : plan.entry!, label: preview ? `${typeLabel} ${formatVolume(preview.lots)}` : typeLabel, isDraggable: !decision?.isMarket, onMove: (price) => setPlan((current) => ({ ...current, entry: price })) });
@@ -393,12 +424,12 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
       {shown.map((line) => {
         // The dragged line stays mounted at the plot's edge when the pointer leaves it; unmounting
         // would drop the pointer capture and leave the drag stuck without a release.
-        const isDragged = drag.current?.line.id === line.id;
+        const isDragged = drag.current?.line.id === line.id || !!line.livePrice && !!drag.current?.line.id.startsWith('quick-');
         const raw = geometry.ys[line.id];
         if (!isOnScreen(raw) && !isDragged) return null;
         const y = Math.min(geometry.height, Math.max(0, raw ?? 0));
         const focus = !focused ? undefined : line.group === focused ? 'focused' : 'dimmed';
-        return <LineHandle key={line.id} line={line} y={y} left={line.isPlan ? planLeft : 0} width={geometry.width} labelOffset={labelOffsets.get(line.id) ?? 0} focus={focus} digits={digits} currency={currency} edit={edit?.id === line.id && !drag.current ? edit : undefined} onStartDrag={startDrag} onApply={() => { const current = edit!; setEdit(null); void current.apply(current.price); }} onDiscard={() => setEdit(null)} />;
+        return <LineHandle key={line.id} line={line} y={y} left={line.isPlan ? planLeft : 0} width={geometry.width} labelOffset={line.livePrice ? 0 : labelOffsets.get(line.id) ?? 0} focus={focus} digits={digits} currency={currency} edit={edit?.id === line.id && !drag.current ? edit : undefined} onStartDrag={startDrag} onApply={() => { const current = edit!; setEdit(null); void current.apply(current.price); }} onDiscard={() => setEdit(null)} />;
       })}
       {tool === 'riskOrder' && (isDataOnly || isReplaying) && <span className="overlay-prompt" role="status">{isDataOnly ? dataOnlyHint(symbol) : replayTradingHint}</span>}
       {hasPlan && plan.stop !== undefined && (

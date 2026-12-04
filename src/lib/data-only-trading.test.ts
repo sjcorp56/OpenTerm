@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TerminalApi } from '../../shared/protocol';
+import type { MenuItem } from '../components/MenuBar';
 
 const terminal = { platform: 'linux', on: () => () => undefined, request: async () => null } as unknown as TerminalApi;
 Object.defineProperty(globalThis, 'window', { configurable: true, value: { terminal } });
 
 const modules = Promise.all([import('./chart-tabs'), import('./chart-menu'), import('./commands'), import('./session'), import('./workspace')]);
 
-test('a data feed chart refuses tickets, depth, alerts and chart-menu trading; a broker chart beside it still trades', async () => {
+test('a data feed chart refuses tickets, depth and chart-menu trading; a broker chart beside it still trades', async () => {
   const [{ makeTab }, { chartMenu }, { newOrder, toggleDepth }, { session }, { focusChart, makeChart, openDialog, workspace }] = await modules;
   const charts = [makeChart('HYPERLIQUID:BTC', 'M15'), makeChart('EURUSD', 'M15')];
   const [feed, broker] = charts.map((chart) => chart.id);
@@ -28,7 +29,7 @@ test('a data feed chart refuses tickets, depth, alerts and chart-menu trading; a
   assert.ok(labels(feed).some(([label, isDisabled]) => label === 'Hyperliquid charts are data only, so trading is off' && isDisabled));
   assert.equal(labels(feed).some(([label]) => label === 'Trading' || String(label).startsWith('Add Alert')), false);
   assert.ok(labels(broker).some(([label, isDisabled]) => label === 'Trading' && !isDisabled));
-  assert.ok(labels(broker).some(([label]) => String(label).startsWith('Add Alert')));
+  assert.equal(labels(broker).some(([label]) => String(label).startsWith('Add Alert')), false);
 
   focusChart(broker);
   newOrder();
@@ -36,4 +37,15 @@ test('a data feed chart refuses tickets, depth, alerts and chart-menu trading; a
   workspace.set({ dialog: null });
   toggleDepth();
   assert.equal(workspace.get().depthSymbol, 'EURUSD');
+});
+
+test('chart menus keep saved indicators without exposing indicator actions', async () => {
+  const [{ makeTab }, { chartMenu }, , , { makeChart, workspace }] = await modules;
+  const first = makeChart('EURUSD', 'M15');
+  const second = makeChart('GBPUSD', 'M15');
+  first.indicators = [{ id: 'saved', kind: 'SMA', params: {} }];
+  workspace.set({ charts: [first, second], tabs: [makeTab('tab', [first.id, second.id], '2h')], activeTabId: 'tab' });
+  const labels = (items: MenuItem[]): string[] => items.flatMap((item) => [item.label, ...labels(item.items ?? [])]);
+  assert.equal(labels(chartMenu(first.id)).some((label) => /indicator/i.test(label)), false);
+  assert.equal(workspace.get().charts.find((chart) => chart.id === first.id)?.indicators.length, 1);
 });

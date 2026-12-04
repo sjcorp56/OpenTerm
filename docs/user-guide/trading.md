@@ -74,10 +74,9 @@ latest value sit on the price axis.
 
 Right-click the price axis to choose a regular, percent, indexed (to 100) or logarithmic scale, to
 invert it, or to turn automatic scaling back on. Right-click the chart for a short menu, as in TradingView:
-**Reset Chart View**, **Copy Price** and **Paste**; **Add Alert** at the price under the pointer and
-**Trading** at it; **Object Tree** and **Remove** (drawings or indicators); the chart's own **Theme**
-and, in a multi-chart layout, **Layout** (maximise, move the chart, apply its indicators to the
-others); and **Settings…**. Everything else is on the chart bar and the menus. Chart Settings sets the candle body, border and wick
+**Reset Chart View**, **Copy Price** and **Paste**; **Trading** at the price under the pointer;
+**Object Tree** and **Remove** (drawings); the chart's own **Theme** and, in a multi-chart layout,
+**Layout** (maximise or move the chart); and **Settings…**. Chart Settings sets the candle body, border and wick
 colours, what the status line shows, the scale mode, the last-price line and label, the countdown, the
 right margin, the background, grid, crosshair and the symbol watermark. Settings are saved with the
 chart and with its templates; colours you leave unchanged follow the theme.
@@ -90,48 +89,10 @@ same symbol). See [Chart layouts](#chart-layouts) for this and the other sync op
 - **Undo and redo** (Ctrl+Z and Ctrl+Y, or the arrows in the analysis top bar) step back through
   changes to drawings and indicators.
 - **Object tree** (the button at the bottom of the drawing toolbar, or the top bar) lists the chart's
-  indicators and drawings. Click a drawing to select it, double-click for its settings, and use the
+  drawings. Click a drawing to select it, double-click for its settings, and use the
   row's buttons to hide, lock or remove it.
-- **Bar replay** (**Replay** in the top bar) hides the later bars. Click
-  a bar on any chart to start from, then use the replay bar under the charts to play (Shift+Down),
-  step forward (Shift+Right), change the speed or pick another start (a date, the first available
-  bar or a random one). **Exit Replay** goes back to live charts. Indicators and drawings work as
-  usual while replaying.
-  - In a multi-chart layout every chart replays on one clock by default, so each shows only what had
-    happened by the replay time. The menu beside **Replay** switches to replaying the active chart
-    alone.
-  - Each step moves the clock by the **update interval**, by default the shortest timeframe in the
-    layout. Charts on longer timeframes show their current bar forming step by step, built from bars
-    of the update interval. Where the broker's history at that interval does not reach back far
-    enough, the forming bar stays hidden until it is complete.
-  - A chart with no history at the replay time stays live, and the replay bar says so.
-  - A replaying chart does not trade, because an order would still fill at the live price, not the
-    one on screen. Its One-Click panel, Risk Order tool, position and order line dragging, close
-    buttons and context menu **Trading** submenu are off, and **New Order** (F9) is refused while it
-    is the active chart; each says "Trading is off while this chart replays". Charts outside the
-    replay, Market Watch and the Toolbox still trade. To trade on past bars, start a
-    [backtest](backtesting.md): it hides later bars like replay does, with a simulated account you
-    trade with risk-sized lines on the chart.
-### Indicators
 
-Add an indicator from **Insert → Indicators**, the **Indicators** button on the chart bar (or `/`), or
-by clicking it in the Navigator. Indicators come in two groups:
-
-- **MetaTrader 5:** MetaTrader's own formulas: Moving Average (simple or exponential), Bollinger
-  Bands, Ichimoku Kinko Hyo, Parabolic SAR, ADX Wilder, RSI, Stochastic, CCI, Momentum, Rate of
-  Change, Williams %R, MACD, Average True Range, On Balance Volume and Money Flow Index.
-- **Trend & Overlays** and **Oscillators & Volume:** Meridian's 86 further studies, among them EMA,
-  DEMA, TEMA, Hull, KAMA and volume-weighted moving averages, VWAP, SuperTrend, Ichimoku Cloud,
-  Keltner and Donchian channels, Williams Alligator, ZigZag, fractals, pivot points, Stochastic RSI,
-  Aroon, ADX, TTM Squeeze, Vortex, Fisher Transform, Schaff Trend Cycle, Klinger and the Ultimate
-  Oscillator.
-
-An indicator starts with its default settings. Hover over its legend row and use **Settings** to change
-them (or double-click the row), **Hide** to hide it or **Remove** to remove it. **Remove → Indicators** in the chart's context menu
-removes them all. Volume-based indicators use tick volume.
-
-Charts made with versions before Meridian keep their indicators, which now use the MetaTrader 5
-group.
+Existing saved indicators remain on charts. The indicator picker is no longer available.
 
 ### Drawing objects
 
@@ -192,20 +153,19 @@ Chart Settings, so the theme shows in full.
 
 ### Analysis mode
 
-**View → Analysis Mode** (Ctrl+Shift+A), or the analysis button on the toolbar, turns the window into
-a chart-first layout for studying the market: a top bar with symbol search, timeframes, chart types,
-indicators and alerts, drawing tools on a rail down the left, and the watchlist on the right.
+**View → Analysis Mode** (Ctrl+Shift+A) turns the window into
+a chart-first layout for studying the market: a top bar with symbol search, timeframes and chart types,
+drawing tools on a rail down the left, and the watchlist on the right.
 
 Analysis mode removes everything that places or changes trades: the order ticket and F9, One-Click
 trading, the risk planner, Depth of Market, the Toolbox and the trading items in chart and Market
-Watch menus. Your account stays connected, and copiers, the Signal API and automation keep running.
-The top bar shows when any of them are active. In this mode, double-clicking a symbol in the watchlist or
+Watch menus. Your account stays connected. In this mode, double-clicking a symbol in the watchlist or
 moving through it with the arrow keys shows that symbol on the active chart.
 
 Open positions and pending orders are hidden by default. Turn on **Show Positions** in the top bar,
 or **View → Show Positions in Analysis**, to draw them on the charts. They are read-only: you cannot
-drag or close them until you return to trading. Ctrl+Shift+A, or **Trading** in the top bar,
-switches back. The terminal reopens in whichever mode you left it in.
+drag or close them until you return to trading. Ctrl+Shift+A switches back. The terminal reopens in
+whichever mode you left it in.
 
 ### Hyperliquid charts
 
@@ -215,9 +175,8 @@ Hyperliquid markets are listed after your broker's matching symbols, under the *
 category, with a **Data only** tag. Spot pairs show their tokens' names, such as HYPE/USDC.
 
 These charts are for analysis only and never trade, because your broker may not offer the market.
-On a Hyperliquid chart, New Order, F9, the Risk Order tool, One-Click trading, Depth of Market, price
-alerts and the chart menu's Trading items are turned off, and the Trade Assistant says why. Orders sent
-any other way (the Signal API, copier or automation) are refused too. Indicators, drawings, layouts
+On a Hyperliquid chart, New Order, F9, the Risk Order tool, One-Click trading, Depth of Market
+and the chart menu's Trading items are turned off, and the Trade Assistant says why. Saved indicators, drawings, layouts
 and sync work as on any chart.
 
 Hyperliquid keeps the latest 5,000 candles of each timeframe, so history ends there. Timeframes it does
@@ -287,10 +246,10 @@ elsewhere or with OpenTerm5 minimised.
   Right-click a chart for a short menu (timeframes, chart type, theme, reset view and the window
   commands), and type a timeframe or a symbol to switch it, as in the main window. Menus stay inside the
   window, however small, and scroll when they are taller than it.
-- **Full** adds a toolbar for the tab (symbol, layout setup, timeframes, chart type, indicators, undo,
+- **Full** adds a toolbar for the tab (symbol, layout setup, timeframes, chart type, undo,
   object tree and chart settings), the drawing toolbar and the trading panels. The window has no
   title bar either: drag it by an empty part of the toolbar. Menus and dialogs opened from it, such
-  as Indicators or a new order, appear in that window.
+  as a new order, appear in that window.
 - **Put it back:** drag the window's tab handle (the tab's name with the dots, at the top of the
   window) onto the main window's tab bar, where it lands in front of the tab you drop it on. Or
   right-click the tab in the tab bar and choose **Return to Main Window**, or close the window.
@@ -321,7 +280,10 @@ example, below the current price it offers **Buy Limit at 1.0850** and **Sell St
 ### Risk-based orders
 
 Switch the order dialog to **Risk-based** to size the order from the money you are willing to lose.
-See [Risk and automation](risk-and-automation.md#risk-based-orders).
+The ticket can split the volume across multiple take-profit levels.
+
+Automatic management and hidden stops are no longer active. Check existing positions with your
+broker and add broker-side stops and targets where needed.
 
 ### Trade Assistant
 
@@ -344,8 +306,6 @@ chart's symbol without opening a dialog. It follows whichever chart is active.
   orders or move stops to break-even, for this symbol or for all symbols. **Close in parts** closes a
   share of each position, in the symbol's volume steps, and never leaves less than the minimum
   volume open.
-- **Manage:** break-even after the first target or at a set R, a trailing stop and hidden stops for
-  trades placed from the panel, and the commission counted inside the risk.
 
 The Trade Assistant is hidden in analysis mode, and its buttons are off while the active chart
 replays.
@@ -362,7 +322,7 @@ Open positions and pending orders are listed in **Toolbox → Trade**. The summa
 equity and floating profit.
 
 - **Double-click** a position to open the position dialog.
-- **Right-click** a position to close it, close it by an opposite position, modify it, manage it or
+- **Right-click** a position to close it, close it by an opposite position, modify it or
   reverse it. Bulk actions such as **Close All Positions** and **Close Losing** are also there.
 - **Click the ×** at the end of a row to close a position immediately.
 
@@ -379,7 +339,7 @@ equity and floating profit.
   - Choose the share to close with the slider, the volume field or the **25%**, **50%**, **75%** and
     **All** buttons.
   - The close button shows the price and the profit or loss you will realise.
-- **Shortcuts:** trailing stop and partial targets, close by an opposite position, reverse, and add
+- **Shortcuts:** close by an opposite position, reverse, and add
   to the position.
 
 ## Trading from the chart
@@ -411,8 +371,21 @@ Open positions and orders are drawn on the chart:
 
 ### One-click trading
 
-**Tools → One Click Trading** shows buy and sell buttons on every chart and sends orders without a
-confirmation dialog. Turn it on only when you understand that a single click places a trade.
+**Tools → One Click Trading** shows buy and sell buttons at the bottom center of each chart.
+Choose a direction, then press **Confirm** below the panel to send the market order without a further
+dialog. **Cancel** clears the selected direction and its SL/TP levels without placing an order.
+The starting volume is 0.01 lots; check the symbol's minimum and volume step before trading.
+Closing an existing position from the chart still happens without a confirmation when this is on.
+
+After you choose **Sell** or **Buy** in the quick panel, the chart's live-price line shows the
+selected direction and volume. Drag **SL** or **TP** to set a stop or target; drag the resulting
+lines to adjust them or use × to remove a level. Changing direction clears both levels. The amounts
+are estimates in the account currency, excluding fees and slippage, and change with the quote and
+volume. If valuation is unavailable, no amount is shown. The displayed levels are sent when you
+press **Confirm**. The chart price may differ
+from the bid or ask used for the estimated entry. The broker may reject the levels or fill at a
+different price; some exchanges place protective orders separately after the fill. Check the resulting
+position and its levels.
 
 ### Depth of Market
 
@@ -422,10 +395,8 @@ price; it never sends an order directly.
 
 ## Price alerts
 
-**Tools → Price Alerts…** sets alerts on the bid or ask price, and **Add Alert** in the chart's context
-menu sets one at the price under the pointer. Active alerts show as dashed lines labelled **Alert** on
-the symbol's charts. An alert fires once, in the Journal and as a notice in the window, while OpenTerm5
-is running and connected to that account.
+The alert controls have been removed, but existing saved alerts remain active. They can still appear
+on charts and fire while OpenTerm5 is running and connected to the account.
 
 ## History
 

@@ -12,7 +12,6 @@ import type { MenuItem } from './MenuBar';
 import { ChartWindow } from './chart/ChartWindow';
 import { DrawingRail } from './chart/DrawingRail';
 import { LayoutIcon } from './chart/LayoutIcon';
-import { ReplayToolbar } from './chart/ReplayToolbar';
 import { BacktestTransport } from './backtest/BacktestTransport';
 import { Icon } from './ui/Icon';
 import { useSurface } from './ui/Surface';
@@ -383,7 +382,6 @@ export function ChartWorkspace() {
         </ChartLayout>
         {isBacktestMode && (replayPurpose === undefined || replayPurpose === 'backtest' && replayTabId === tab?.id) && <BacktestTransport />}
       </div>
-      {replayPurpose === 'replay' && replayTabId === tab?.id && <ReplayToolbar />}
       {isChartBarShown && <TabBar tabs={tabs} shownTabId={tab?.id} />}
     </div>
   );

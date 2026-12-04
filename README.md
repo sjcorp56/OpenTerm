@@ -29,8 +29,8 @@ OpenTerm5 connects straight to your broker's MT5 trading servers and gives you t
 already know: Market Watch, charts, the Toolbox, one-click trading. Then it keeps going. The tools traders
 usually pay for as Expert Advisors, VPS add-ons or monthly subscriptions come built in:
 
-- 📈 **Charts that feel like TradingView**, drawn by Meridian, OpenTerm5's own chart engine: 86 studies,
-  82 drawing tools, layouts of up to 16 synced charts, bar replay, undo and redo, and drawings kept in
+- 📈 **Charts that feel like TradingView**, drawn by Meridian, OpenTerm5's own chart engine:
+  82 drawing tools, layouts of up to 16 synced charts, undo and redo, and drawings kept in
   sync with your TradingView account.
 - 🧪 **Backtesting on replayed history**: trade a simulated account bar by bar, with realistic fills,
   saved sessions and full statistics.
@@ -38,12 +38,6 @@ usually pay for as Expert Advisors, VPS add-ons or monthly subscriptions come bu
   commission included.
 - ₿ **Bybit and Binance accounts** beside your MT5 ones: trade USDT perpetuals with the same risk ticket,
   leverage suggested from your stop and liquidation checked before every order.
-- 🔁 **A trade copier** between any of your accounts, across brokers, with six sizing modes.
-- 🛰️ **A webhook signal API** that turns TradingView alerts and bots into orders.
-- 🛡️ **Prop firm guards**: daily loss, max drawdown, request caps and news blackouts, enforced on every
-  order from every source.
-- 📓 **Automatic journaling** to [Tradescribe](https://tradescribe.io), with a quick review of every
-  closed trade.
 
 > [!WARNING]
 > **Risk warning.** Trading foreign exchange, CFDs and other leveraged products carries a high level of
@@ -62,8 +56,7 @@ usually pay for as Expert Advisors, VPS add-ons or monthly subscriptions come bu
 ### Analysis mode: just you and the chart
 
 Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> and the terminal steps aside. The order tickets
-leave, the drawing toolbar slides in on the left and your watchlist moves to the right. Your copiers,
-signals and guards keep running in the background, so switching modes never stops your automation.
+leave, the drawing toolbar slides in on the left and your watchlist moves to the right.
 
 ![Analysis mode with a Fibonacci retracement, a trend line, a long position tool, an EMA and MACD, the drawing toolbar on the left and the watchlist on the right](docs/images/screenshots/analysis-mode.png)
 
@@ -90,16 +83,7 @@ seconds, and your edits, deletions and undos here are saved back to TradingView.
 
 ![Four drawings selected together with a Ctrl+drag box: a Fibonacci retracement, a trend line, a long position and a rectangle, each showing its handles](docs/images/screenshots/drawing-handles.png)
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/screenshots/drawing-settings.png" alt="Fibonacci retracement settings dialog with editable levels, colours and templates"></td>
-    <td width="50%"><img src="docs/images/screenshots/indicators.png" alt="Indicators menu open on Trend and Overlays, listing Meridian studies"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>TradingView-style drawing settings</sub></td>
-    <td align="center"><sub>86 Meridian studies next to MetaTrader's own formulas</sub></td>
-  </tr>
-</table>
+![Fibonacci retracement settings dialog with editable levels, colours and templates](docs/images/screenshots/drawing-settings.png)
 
 ### Lots of charts? Lay them out like TradingView
 
@@ -115,11 +99,6 @@ evens them out), and maximise the active chart with <kbd>Alt</kbd>+<kbd>Enter</k
 
 ![A four-chart layout with the layout picker open: 55 layouts grouped by chart count, and the Sync in layout switches](docs/images/screenshots/multi-chart.png)
 
-**Bar replay runs the whole layout on one clock.** Pick a start on any chart, then play, step
-(<kbd>Shift</kbd>+<kbd>→</kbd>) or change the speed, and every chart moves together. Each shows only
-what had happened by then: a chart on a longer timeframe builds its current bar step by step, so H4
-and daily candles never give away their own future. Trading from a replaying chart is switched off.
-
 **Backtest with the tools you trade with.** Start a session with a balance, leverage, spread,
 slippage and commission in Backtest mode, a third mode beside Trade and Analysis that gives the
 interface to the charts and the session, and the layout steps forward through history on its own
@@ -130,13 +109,11 @@ next London or New York open, and follow the results in a side panel: R multiple
 factor, drawdown and an equity curve. Sessions save as you go and resume where they stopped.
 [How backtesting works](docs/user-guide/backtesting.md).
 
-![Bar replay across four charts at 08:30: EURUSD H1, H4 and M15 and XAUUSD D1, each cut at the same moment, with the replay bar below](docs/images/screenshots/bar-replay.png)
-
 ### Size every trade by risk, not by guesswork
 
 Pick **Risk-based** in the order ticket and tell it how much you're willing to lose. OpenTerm5 does the
-maths, splits the volume across up to five take-profit levels and can attach break-even and trailing
-rules on the way in. Prefer drawing your trades? Drag the risk planner on the chart instead.
+maths and splits the volume across up to five take-profit levels. Prefer drawing your trades? Drag
+the risk planner on the chart instead.
 
 ![The order ticket in risk-based mode: 1% of balance with a 20 pip stop works out to 1.25 lots, split across 1R and 2R targets](docs/images/screenshots/risk-ticket.png)
 
@@ -161,48 +138,6 @@ target to move it, or pull the ghost **TP** and **SL** handles off an entry to a
 missing. One-Click trading and Depth of Market are a keystroke away.
 
 ![EURUSD M15 chart with the One-Click trading panel and the Depth of Market ladder](docs/images/screenshots/depth-of-market.png)
-
-### Trade Copier: one master, as many followers as you like
-
-Copy from one account to any number of others, across brokers. Six sizing modes (fixed lot, lot,
-balance or equity multiplier, fixed master balance and fixed % risk), symbol mapping that understands
-broker suffixes, filters, trading hours, delays and per-follower equity protection. When a prop firm
-asks questions, **Export audit** saves every copy with tickets, times and account logins.
-
-![Trade Copier workspace: a master copying to a prop challenge account at 0.5% risk and a swing account at 50% lot multiplier, with live copies](docs/images/screenshots/trade-copier.png)
-
-### Signal API: TradingView alerts in, orders out
-
-A local HTTP server for TradingView alerts, bots and scripts. Each source gets its own secret, account,
-sizing, allowed symbols and rate limit, with token or HMAC authentication, replay protection,
-idempotency keys and a dry-run mode for testing. Results can go to Discord, Slack, Telegram or any
-JSON endpoint.
-
-```json
-{ "secret": "your-source-secret", "action": "buy", "symbol": "{{ticker}}", "risk": 1, "sl_pips": 20, "tp_r": 2 }
-```
-
-Or in plain text, if that's more your style: `buy EURUSD risk=1 sl_pips=20 tp_r=1,2`
-
-![Signal API workspace with the server listening on 127.0.0.1:8787 and a TradingView alerts source](docs/images/screenshots/signal-api.png)
-
-### Prop firm mode: guards that don't blink
-
-Set the rules once and OpenTerm5 enforces them on every order, whether it came from you, the risk
-ticket, a webhook or the copier. Daily loss in money or percent, max drawdown, a daily profit lock,
-position and lot caps, a cap on trade requests per day (FTMO allows 2,000) and a **news blackout**
-around high-impact releases from the ForexFactory calendar. The trading day starts when your firm says
-it does: broker server time, Prague, New York, UTC or your own clock.
-
-![Equity guard for a prop challenge account: 4.5% daily loss, 9% max drawdown, Prague reset, 2,000 request cap and a news blackout list](docs/images/screenshots/equity-guard.png)
-
-### Journaling: every trade reviewed, zero copy and paste
-
-Connect a [Tradescribe](https://tradescribe.io) journal and your MT5 deals flow in automatically,
-marked as verified. Rate trades, tag setups and mistakes, write your day note, and jump into
-Tradescribe for the calendar, reports and AI review. Press <kbd>Ctrl</kbd>+<kbd>5</kbd> to open it.
-
-![Journaling workspace with sync status for three accounts, today's trades with reviews, and a day note](docs/images/screenshots/journaling.png)
 
 ### Log in by server name, and pick your look
 
@@ -341,27 +276,20 @@ services OpenTerm5 can connect to. OpenTerm5 is not affiliated with or endorsed 
 
 - All 21 MT5 timeframes plus S1, S5, S15 and S30 seconds charts.
 - Candles, hollow candles, bars, line, area, baseline and Heikin Ashi.
-- 86 Meridian studies (DEMA, TEMA, KAMA, ALMA, Ichimoku, SuperTrend, TTM Squeeze, Connors RSI, Fisher
-  Transform and many more) next to MetaTrader's own indicator formulas.
-- One Indicators dialog, as in TradingView, for every indicator (built-in, MetaTrader and Pine), with
-  search, favourites and a favourites menu on the toolbar; `/` opens it.
-- Pine Script v5 and v6 indicators, run by [PineTS](https://github.com/LuxAlgo/PineTS): paste a
-  TradingView script link (open-source scripts only) or the source, or import TradingView's popular list. Plots, fills (gradients too),
-  shapes, bar and background colours, lines, boxes, labels, polylines, tables and `request.security()`
-  are drawn; each script keeps its author and licence.
+- Existing saved indicators remain on charts, but the indicator picker is no longer available.
 - 82 drawing tools in six groups, with favourites, a magnet that snaps to open, high, low or close,
   text on lines, templates, per-timeframe visibility, and Ctrl+click or Ctrl+drag to select several.
 - Type on a chart to switch it: a symbol name opens symbol search, a number changes the timeframe.
   Favourite timeframes go on the chart bar.
 - Layouts of 1 to 16 charts per tab with symbol, interval, crosshair, time, date range and drawing
-  sync, and bar replay that runs every chart of a layout on one clock.
+  sync.
 - Backtesting sessions: a simulated account with spread, slippage, commission, leverage and stop
   out; orders placed with risk-sized lines on the chart and filled along each bar; R, MAE and MFE
   per trade; statistics, an equity curve and CSV export in a side panel.
 - Picture in picture: pop a chart tab out into its own always-on-top window, charts only (Lite) or
   with the toolbar, drawing tools and trading panels (Full), and drag it back when you're done.
 - Undo and redo, copy and paste between charts and an object tree.
-- Price alerts drawn on the chart, and Chart Settings saved with each chart and its templates.
+- Chart Settings saved with each chart and its templates. Previously saved price alerts remain active.
 - Older history loads as you scroll, panes resize and axes drag.
 - Profiles and templates, plus Alt shortcuts for the common tools (<kbd>Alt</kbd>+<kbd>T</kbd> trend
   line, <kbd>Alt</kbd>+<kbd>F</kbd> Fibonacci, and so on).
@@ -369,34 +297,26 @@ services OpenTerm5 can connect to. OpenTerm5 is not affiliated with or endorsed 
 </details>
 
 <details open>
-<summary><strong>Risk and automation</strong></summary>
+<summary><strong>Risk-based trading</strong></summary>
 
 - Size orders by % of balance, % of equity or a fixed amount, with commission counted inside the risk.
-- Stops as a price or a distance in points, pips or % of the price, in the risk ticket and as a signal
-  source's default.
+- Stops as a price or a distance in points, pips or % of the price in the risk ticket.
 - On Bybit, leverage shown and set from the risk ticket, a suggested leverage that keeps liquidation
   behind the stop, and margin and liquidation checks before every order.
 - Split a position across up to five take-profit levels.
-- Manage open positions with break-even, trailing stops, partial targets, hidden stops and time exits.
 - One-click bulk actions: close all, close winners or losers, close by side or symbol, delete pending
   orders, move every stop to break-even.
-- Equity guards per account: daily loss, max drawdown, profit lock, exposure caps, daily request caps
-  and news blackouts.
 
 </details>
 
 <details open>
 <summary><strong>Connections and imports</strong></summary>
 
-- **Trade Copier:** master to any number of followers, across brokers, with an audit export.
-- **Signal API:** a local webhook server for TradingView alerts and bots, with notifications to
-  Discord, Slack, Telegram or JSON.
 - **Import from TradingView:** bring over your drawings (placed on your broker's bars, daylight saving
   included), drawing templates, chart themes and chart settings.
 - **Sync with TradingView:** link a TradingView symbol to an account symbol and its drawings stay in
   step: changes in TradingView arrive within seconds, and edits, deletions and undos here are saved
   back. Drawings you create in OpenTerm5 stay local for now.
-- **Journaling:** automatic, verified trade sync to Tradescribe, with in-app reviews.
 
 </details>
 
@@ -409,7 +329,7 @@ Grab an installer for Windows, macOS (Apple Silicon) or Linux (AppImage or `.deb
 [Getting started guide](docs/getting-started.md) lists the files and what to do about first-launch
 warnings while builds aren't code-signed yet. Once installed, OpenTerm5 keeps itself up to date on
 Windows and Linux: new versions download in the background and install when you choose **Restart to
-update** or quit, never while your copier or signals are running. On macOS it tells you when a new
+update** or quit. On macOS it tells you when a new
 version is out.
 
 Prefer to build it yourself? You'll need [Node.js 22.12 or later](https://nodejs.org/):
@@ -429,7 +349,7 @@ a demo account and have a play.
 | Keys | What it does |
 |---|---|
 | <kbd>F9</kbd> | New order |
-| <kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>5</kbd> | Trading, Trade Copier, Signals, Automation, Journaling |
+| <kbd>Ctrl</kbd>+<kbd>1</kbd> | Trading workspace |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> | Switch between trading and analysis mode |
 | Type on a chart | A symbol name opens symbol search, a number changes the timeframe |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo and redo on the chart |
@@ -445,9 +365,6 @@ The full list is in [Keyboard shortcuts](docs/user-guide/keyboard-shortcuts.md).
 | [Trading](docs/user-guide/trading.md) | Charts, layouts, orders and trading from the chart |
 | [Accounts and brokers](docs/user-guide/accounts-and-brokers.md) | Logging in, saved accounts, broker detection, Bybit and Binance accounts |
 | [Backtesting](docs/user-guide/backtesting.md) | Backtest sessions, placing orders, fills and statistics |
-| [Risk and automation](docs/user-guide/risk-and-automation.md) | Risk-based orders, position management and equity guards |
-| [Trade Copier](docs/user-guide/trade-copier.md) | Copying trades between accounts |
-| [Signal API](docs/user-guide/signal-api.md) | Webhook reference for TradingView and bots |
 | [Keyboard shortcuts](docs/user-guide/keyboard-shortcuts.md) | Shortcut reference |
 | [Troubleshooting](docs/troubleshooting.md) | Common problems and their fixes |
 | [Architecture](docs/development/architecture.md) | How OpenTerm5 is built |
@@ -461,9 +378,8 @@ engine and theme system.
 
 The main process contains an independent client for the protocol that MT5 web trading uses, and keeps
 one broker session per account. Bybit and Binance accounts connect through each exchange's REST and WebSocket
-APIs behind the same interface, so the rest of the app treats them like any other account. The trade manager, trade copier and signal engines run alongside it, so
-they keep working while you use the interface. They do need OpenTerm5 to be running and connected, so
-keep a broker-side stop on anything you can't watch. See [Architecture](docs/development/architecture.md)
+APIs behind the same interface, so the rest of the app treats them like any other account. See
+[Architecture](docs/development/architecture.md)
 for the details.
 
 ## 🧪 Project status

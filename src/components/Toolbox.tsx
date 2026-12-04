@@ -167,7 +167,6 @@ function TradeTab() {
       { label: 'Close Position', action: () => void closePosition(position) },
       { label: 'Close By...', isDisabled: !account?.isHedging || account?.isFifo !== false || !positions.some((other) => other.symbol === position.symbol && other.side !== position.side), action: () => openDialog({ kind: 'closeBy', ticket: position.ticket }) },
       { label: 'Modify or Delete', action: () => openDialog({ kind: 'modifyPosition', ticket: position.ticket }) },
-      { label: 'Manage (trailing, break-even, partials)...', action: () => openDialog({ kind: 'manage', ticket: position.ticket }) },
       { label: 'Reverse Position', action: () => { if (window.confirm(`Close #${position.ticket} and open ${position.volume} ${position.symbol} the other way?`)) void runBulk('reverse', position.ticket); } },
       { label: '', isSeparator: true },
       { label: 'Close All Positions', isDisabled: positions.length === 0, action: () => { if (window.confirm('Close every open position?')) void runBulk('closeAll'); } },

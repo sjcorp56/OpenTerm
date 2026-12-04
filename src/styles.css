@@ -1060,18 +1060,35 @@ button:active:not(:disabled) {
 
 .one-click {
   position: absolute;
-  top: 22px;
-  left: 6px;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
   display: flex;
-  align-items: stretch;
+  flex-direction: column;
   z-index: 4;
   box-shadow: var(--shadow);
 }
 
+.one-click-order {
+  display: flex;
+  align-items: stretch;
+}
+
+.one-click-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px;
+  background: var(--surface);
+  font-size: 10px;
+  max-width: 420px;
+}
+
 .one-click-off {
   position: absolute;
-  top: 22px;
-  left: 6px;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
   z-index: 4;
   padding: 5px 10px;
   border: 1px solid var(--border);
@@ -1100,6 +1117,55 @@ button:active:not(:disabled) {
 .one-click-side.is-buy {
   background: var(--buy);
   color: var(--buy-text);
+}
+
+.one-click-side[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.one-click-actions {
+  display: flex;
+  flex-direction: column;
+}
+
+.one-click-confirm,
+.one-click-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.one-click-confirm[data-side="buy"] {
+  background: #1456c0;
+  color: #fff;
+}
+
+.one-click-confirm[data-side="sell"] {
+  background: #b4232d;
+  color: #fff;
+}
+
+.one-click-confirm:not([data-side]):hover:not(:disabled),
+.one-click-cancel:hover:not(:disabled) {
+  background: var(--surface-alt);
+}
+
+.one-click-confirm[data-side]:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.one-click-confirm:disabled,
+.one-click-cancel:disabled {
+  cursor: not-allowed;
 }
 
 .one-click-side span {
@@ -2703,6 +2769,15 @@ pre {
   color: var(--text);
 }
 
+.overlay-line.is-live-price .overlay-rule {
+  display: none;
+}
+
+.overlay-line.is-live-price .overlay-label {
+  background: #515157;
+  color: #fff;
+}
+
 .overlay-line.is-draggable:hover .overlay-rule,
 .overlay-line.is-edited .overlay-rule {
   border-top-style: solid;
@@ -3313,6 +3388,7 @@ button.is-link {
 
 .overlay-ghost.is-tp:hover { background: var(--line-target); border-style: solid; color: var(--line-target-text); }
 .overlay-ghost.is-sl:hover { background: var(--line-stop); border-style: solid; color: var(--line-stop-text); }
+.overlay-line.is-live-price .overlay-ghost:hover { background: #303035; border-style: solid; color: #fff; }
 
 .overlay-close {
   width: 16px;

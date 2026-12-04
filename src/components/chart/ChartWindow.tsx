@@ -29,6 +29,7 @@ import { SigningIn } from '../ui/SigningIn';
 import { pineScriptsReady } from '../../lib/pine/pine-scripts';
 import { activeBacktest, backtest, useIsBacktestingChart } from '../../lib/backtest/runtime';
 import { netOf } from '../../lib/backtest/stats';
+import { selectQuickTradeSide, type QuickTradePlan } from '../../lib/quick-trade-plan';
 
 interface ChartWindowProps {
   chart: ChartConfig;
@@ -74,6 +75,8 @@ const sameSettings = (left: ChartSettings | undefined, right: ChartSettings | un
 export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProps) {
   const container = useRef<HTMLDivElement>(null);
   const [instance, setInstance] = useState<MeridianChart | null>(null);
+  const [readyMarketSymbol, setReadyMarketSymbol] = useState(chart.symbol);
+  const marketRequest = useRef(0);
   const tool = useStore(workspace, (state) => state.tool);
   const appTheme = useStore(themeStore, (state) => state.theme);
   // The chart's own theme may be an imported one, re-registered or removed by an import.
@@ -84,10 +87,22 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   const isReplaying = useIsReplayingChart(chart.id);
   const isBacktesting = useIsBacktestingChart(chart.id);
   const backtestBook = useStore(backtest, (state) => (isBacktesting ? activeBacktest(state)?.book : undefined));
+  const backtestId = useStore(backtest, (state) => isBacktesting ? state.activeId : null);
   const isCollectingTicks = useCollectingTicks(chart);
   const isLinked = useStore(session, (state) => state.link.state === 'open' && (state.status?.mode !== 'mt5-web' || !!state.account));
   const signIn = useStore(session, signingIn);
   const profileId = useStore(session, (state) => state.profileId);
+  const accountKey = useStore(session, (state) => state.account ? `${state.account.server}:${state.account.login}` : '');
+  const [quickVolume, setQuickVolume] = useState(0.01);
+  const [quickPlan, setQuickPlan] = useState<QuickTradePlan | null>(null);
+  const [isQuickSending, setIsQuickSending] = useState(false);
+  const quickContext = `${profileId}:${accountKey}:${chart.symbol}:${backtestId}:${isBacktesting}:${isOneClickEnabled}:${isReplaying}`;
+  const quickContextRef = useRef(quickContext);
+  const visibleQuickPlan = quickContextRef.current === quickContext ? quickPlan : null;
+  useEffect(() => {
+    quickContextRef.current = quickContext;
+    setQuickPlan(null);
+  }, [quickContext]);
   const isBroker = isBrokerSymbol(chart.symbol);
   const spec = useStore(session, (state) => state.symbols[chart.symbol]);
   const listing = useStore(feedSymbols, (state) => state.symbols[chart.symbol]);
@@ -274,10 +289,15 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
     const key = `${chart.symbol},${chart.timeframe}`;
     if (!instance || market.current === key) return;
     market.current = key;
+    const request = ++marketRequest.current;
+    if (readyMarketSymbol !== chart.symbol) setReadyMarketSymbol('');
     const id = chart.id;
-    void instance.setMarket(chart.symbol, toChartTimeframe(chart.timeframe), chartTitle(chart, descriptionOf(chart.symbol))).then(() => followReplay(id));
+    void instance.setMarket(chart.symbol, toChartTimeframe(chart.timeframe), chartTitle(chart, descriptionOf(chart.symbol))).then(() => {
+      followReplay(id);
+      if (request === marketRequest.current && chartRef.current.symbol === chart.symbol) setReadyMarketSymbol(chart.symbol);
+    });
     followDateRange(id);
-  }, [instance, chart.symbol, chart.timeframe]);
+  }, [instance, chart.symbol, chart.timeframe, readyMarketSymbol]);
 
   // Another account serves other prices; reload once its connection is up. A data feed's chart
   // does not depend on the account.
@@ -361,8 +381,8 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       onMouseDown={() => focusChart(chart.id)}
     >
       <div className="chart-canvas" ref={container} data-tool={tool} />
-      {(isTradeOverlayShown || isBacktesting) && <TradeOverlay chart={instance} symbol={chart.symbol} digits={digits} isReplaying={isReplaying} isBacktesting={isBacktesting} />}
-      {isOneClickEnabled && canTradeSymbol(chart.symbol) && (!isReplaying || isBacktesting) && <OneClickPanel symbol={chart.symbol} digits={digits} isBacktesting={isBacktesting} />}
+      {(isTradeOverlayShown || isBacktesting) && readyMarketSymbol === chart.symbol && <TradeOverlay key={`${profileId}:${accountKey}:${chart.symbol}:${backtestId}`} chart={instance} symbol={chart.symbol} digits={digits} isReplaying={isReplaying} isBacktesting={isBacktesting} isQuickEnabled={isOneClickEnabled && canTradeSymbol(chart.symbol) && (!isReplaying || isBacktesting)} quickPlan={visibleQuickPlan} quickVolume={quickVolume} isQuickSending={isQuickSending} onQuickLevel={(kind, price) => setQuickPlan((current) => current && !isQuickSending && quickContextRef.current === quickContext ? { ...current, [kind]: price } : current)} />}
+      {isOneClickEnabled && canTradeSymbol(chart.symbol) && (!isReplaying || isBacktesting) && <OneClickPanel key={`${profileId}:${accountKey}:${chart.symbol}:${backtestId}`} symbol={chart.symbol} digits={digits} isBacktesting={isBacktesting} volume={quickVolume} onVolume={setQuickVolume} plan={visibleQuickPlan} onSelectSide={(side) => { if (!isQuickSending && quickContextRef.current === quickContext) setQuickPlan((current) => selectQuickTradeSide(current, side)); }} onPlan={(next) => { if (quickContextRef.current === quickContext) setQuickPlan(next); }} isSending={isQuickSending} onSending={setIsQuickSending} />}
       {isOneClickEnabled && canTradeSymbol(chart.symbol) && isReplaying && !isBacktesting && <div className="one-click-off" role="status">{replayTradingHint}</div>}
       {isOneClickEnabled && !canTradeSymbol(chart.symbol) && <div className="one-click-off" role="status">{dataOnlyHint(chart.symbol)}</div>}
       {isBroker && signIn && <div className="chart-status"><SigningIn signIn={signIn} /></div>}

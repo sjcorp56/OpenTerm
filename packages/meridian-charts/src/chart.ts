@@ -1461,11 +1461,7 @@ export class MeridianChart {
   // ── Layout ──────────────────────────────────────────────────────────────
 
   private makePane(id: string, weight: number): Pane {
-    const legend = new Legend(this.main, {
-      toggle: (studyId) => this.toggleStudy(studyId),
-      settings: (studyId) => this.openIndicatorSettings(studyId),
-      remove: (studyId) => this.removeIndicator(studyId),
-    });
+    const legend = new Legend(this.main);
     const scale = new PriceScale();
     if (id !== 'price') scale.margins = { top: 0.1, bottom: 0.1 };
     return { id, weight, scale, top: 0, height: 0, legend };
@@ -1980,10 +1976,8 @@ export class MeridianChart {
       { label: 'Redo', icon: 'redo', shortcut: 'Ctrl+Y', isDisabled: !this.canRedo(), action: () => this.redo() },
       separator,
       { label: 'Object tree', icon: 'object-tree', isChecked: !!this.objectTree, action: () => this.toggleObjectTree() },
-      { label: this.replay ? 'Exit bar replay' : 'Bar replay', icon: 'replay', action: () => (this.replay ? this.exitReplay() : this.startReplay()) },
       separator,
       { label: 'Remove drawings', icon: 'remove-all', isDisabled: !hasDrawings, action: () => this.removeAllDrawings() },
-      { label: 'Remove indicators', icon: 'trash', isDisabled: !this.studies.length, action: () => this.removeAllStudies() },
       separator,
       { label: 'Settings…', icon: 'settings', action: () => this.openChartSettings() },
     ];

@@ -47,7 +47,7 @@ automatic checks and downloads off.
 
 - **Windows and the AppImage:** the update downloads in the background. Choose **Restart to update**
   in the status bar to install it now, or it installs when you quit. OpenTerm5 never restarts by
-  itself, because the trade copier, signal API and equity guards stop while it is closed.
+  itself.
 - **Debian and Ubuntu (`.deb`):** the same, but installing asks for your administrator password.
 - **macOS:** builds are not signed yet, and macOS only installs signed updates. The status bar shows
   when a new version is out; click it to open the release page and install it by hand.
@@ -99,7 +99,7 @@ Open an account on it from the MetaTrader 5 mobile or desktop app.
 
 ```
 ┌ Menu bar ───────────────────────────────────────────────────────────────┐
-│ Workspaces: Trading · Trade Copier · Signals · Automation    Account ▾ │
+│ Workspace: Trading                                       Account ▾ │
 │ Toolbar: panels, New Order, chart tools, timeframes                     │
 ├──────────────┬──────────────────────────────────────────────────────────┤
 │ Market Watch │                                                          │
@@ -112,9 +112,7 @@ Open an account on it from the MetaTrader 5 mobile or desktop app.
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Workspaces.** The tabs below the menu bar switch between Trading, Trade Copier, Signals and
-  Automation (Ctrl+1 to Ctrl+4). The engines behind each workspace keep running while you use another
-  one.
+- **Workspace.** The Trading tab opens the terminal workspace (Ctrl+1).
 - **Account switcher.** The chip in the top-right corner shows the active account and whether it is a
   demo or real account. Click it to switch accounts.
 - **Market Watch** lists live quotes. Double-click a symbol to open an order, drag it onto the chart
@@ -149,5 +147,5 @@ OpenTerm5 keeps its settings in the standard application data directory:
 
 Passwords are only written to disk when you choose **Save password securely**. They are then encrypted
 with your operating system's keychain. The data directory also holds connection settings, saved
-accounts, automation and copier state, webhook settings and the signal log. Chart layouts and Market
+accounts and risk settings. Chart layouts and Market
 Watch sets are stored with the interface's local storage in the same directory.

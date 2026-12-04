@@ -1,5 +1,7 @@
 # Trade Copier
 
+> Historical guide: Trade Copier is no longer available.
+
 The **Trade Copier** workspace (Ctrl+2) copies trades from a master account to any number of follower
 accounts. The accounts can be at the same broker or at different brokers.
 

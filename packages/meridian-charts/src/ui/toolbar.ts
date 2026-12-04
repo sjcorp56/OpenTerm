@@ -279,8 +279,6 @@ export class DrawingToolbar {
       item.onclick = () => { this.closeFlyout(); action(); };
     };
     add('remove-all', 'Remove Drawings', this.actions.removeDrawings);
-    add('trash', 'Remove Indicators', this.actions.removeStudies);
-    add('trash', 'Remove Drawings & Indicators', () => { this.actions.removeDrawings(); this.actions.removeStudies(); });
     this.flyout = menu;
     this.place(menu, anchor);
   }

@@ -18,6 +18,10 @@ export interface OverlayLine {
   group?: string;
   tag?: string;
   isPlan?: boolean;
+  // The host can attach controls to the chart's own live-price line without drawing another rule.
+  livePrice?: {
+    getPrice: () => number | undefined;
+  };
   moneyAt?: (price: number) => number;
   ghosts?: { kind: 'sl' | 'tp'; line: OverlayLine }[];
   onClose?: () => void;
@@ -59,7 +63,7 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
   const group = line.group;
   return (
     <div
-      className={`overlay-line is-${line.role}${line.isPlan ? ' is-plan' : ''}${line.isDraggable ? ' is-draggable' : ''}${edit ? ' is-edited' : ''}${group ? ' has-group' : ''}${focus ? ` is-${focus}` : ''}`}
+      className={`overlay-line is-${line.role}${line.isPlan ? ' is-plan' : ''}${line.livePrice ? ' is-live-price' : ''}${line.isDraggable ? ' is-draggable' : ''}${edit ? ' is-edited' : ''}${group ? ' has-group' : ''}${focus ? ` is-${focus}` : ''}`}
       style={{ top: y - HANDLE, left, width: width - left }}
       onPointerDown={line.isDraggable ? (event) => onStartDrag(line, event) : undefined}
       onPointerEnter={group ? () => hoverTrade(group) : undefined}
@@ -76,7 +80,7 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
         <span>{line.label}</span>
         {focus === 'focused' && line.tag && <span className="overlay-tag">{line.tag}</span>}
         {money !== undefined && Number.isFinite(money) && <b className={money > 0 ? 'is-up' : money < 0 ? 'is-down' : ''}>{money > 0 ? '+' : ''}{formatMoney(money)} {currency}</b>}
-        <span className="overlay-price">{formatPrice(line.price, digits)}</span>
+        {!line.livePrice && <span className="overlay-price">{formatPrice(line.price, digits)}</span>}
         {line.ghosts?.map((ghost) => (
           <button key={ghost.kind} type="button" className={`overlay-ghost is-${ghost.kind}`} title={`Drag ${ghost.kind === 'tp' ? 'up or down' : 'away'} to set the ${ghost.kind === 'tp' ? 'take profit' : 'stop loss'}`} onPointerDown={(event) => onStartDrag(ghost.line, event)}>{ghost.kind.toUpperCase()}</button>
         ))}
@@ -115,7 +119,10 @@ export function useLineGeometry(controller: MeridianChart | null, linesRef: RefO
     const update = () => {
       const box = controller.plotBox();
       const ys: Record<string, number | null> = {};
-      for (const line of linesRef.current ?? []) ys[line.id] = controller.priceToY(line.price);
+      for (const line of linesRef.current ?? []) {
+        const price = line.livePrice ? line.livePrice.getPrice() : line.price;
+        ys[line.id] = price === undefined ? null : controller.priceToY(price);
+      }
       const key = JSON.stringify([ys, box]);
       if (key !== last) { last = key; setGeometry({ ys, left: box.left, width: box.width, height: box.height }); }
       frame = requestAnimationFrame(update);

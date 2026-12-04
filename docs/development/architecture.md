@@ -8,13 +8,13 @@ fit together, so you can find where a change belongs.
 ```
 ┌──────────────────────── Renderer (src/) ────────────────────────┐
 │ React interface: workspaces, panels, charts, dialogs             │
-│ Stores: session (broker data), workspace (layout), automation    │
+│ Stores: session (broker data), workspace (layout)                │
 └──────────────┬──────────────────────────────────▲────────────────┘
                │ window.terminal / window.automation (preload)    │ events
 ┌──────────────▼──────────── Main process (electron/) ────────────┴┐
 │ IPC handlers (main.ts)                                            │
 │ SessionPool ─ Mt5WebLink (UI account) + one link per other account│
-│ AutomationHost ─ TradeManager · Copier · SignalExecutor · Webhooks│
+│ AutomationHost ─ TradeManager (risk orders and bulk actions)       │
 │ BrokerDirectory · AccountRegistry · JSON stores                   │
 └──────────────┬────────────────────────────────────────────────────┘
                │ Encrypted WebSocket (wss://<broker host>/terminal)
@@ -26,10 +26,9 @@ fit together, so you can find where a change belongs.
   Node.js. The window is sandboxed with context isolation, and navigation away from the app is
   blocked.
 - The **preload script** (`electron/preload.ts`) exposes two narrow APIs: `window.terminal` for
-  broker requests and events, and `window.automation` for the automation engines. Each multiplexes a
+  broker requests and events, and `window.automation` for risk orders and bulk actions. Each multiplexes a
   single IPC channel.
-- The **main process** owns every broker connection, credential and engine, so automation keeps
-  running whichever workspace is shown.
+- The **main process** owns broker connections and credentials.
 
 ## Main process modules
 
@@ -46,11 +45,8 @@ fit together, so you can find where a change belongs.
 | `session-pool.ts` | One `Mt5WebLink` per account; the UI account shares the interface's link |
 | `broker-directory.ts`, `mt5-web-discovery.ts` | Server search and broker address resolution |
 | `accounts.ts`, `account-registry.ts` | Saved accounts and `safeStorage` password encryption |
-| `automation-host.ts` | Creates the engines, their stores and the automation IPC |
-| `trade-manager.ts` | Risk-based orders, position rules, equity guards and bulk actions |
-| `copier.ts`, `copier-math.ts` | Trade Copier reconciliation and sizing |
-| `webhook-server.ts`, `webhook-signal.ts`, `signal-executor.ts`, `signal-ownership.ts` | Signal API |
-| `notifier.ts` | Discord, Slack, Telegram and JSON notifications |
+| `automation-host.ts` | Hosts risk preferences, risk orders and manual bulk actions; background engines are not started |
+| `trade-manager.ts` | Risk-based orders and manual bulk actions |
 | `json-store.ts` | Atomic JSON files and rotating JSON Lines logs |
 
 `shared/` holds code that both processes use: the IPC contract (`protocol.ts`, `automation.ts`) and
@@ -63,7 +59,7 @@ pure logic for risk sizing (`risk.ts`), currency valuation (`valuation.ts`) and 
 |---|---|
 | `src/lib/session.ts` | Broker state: account, symbols, quotes, positions, orders, journal |
 | `src/lib/workspace.ts` | Layout state: workspace, panels, charts, chart tabs and their layouts, dialogs (persisted) |
-| `src/lib/automation.ts` | Automation state mirrored from the main process |
+| `src/lib/automation.ts` | Risk-order and manual bulk-action requests |
 | `src/lib/store.ts` | A minimal observable store with a `useStore` hook |
 | `packages/meridian-charts/` | Meridian, the chart engine: scales, canvas rendering, studies, drawing tools and their toolbar, themes (app CSS variables and chart colours) |
 | `src/lib/mt5-provider.ts`, `src/lib/mt5-studies.ts` | MT5 history and live bars for Meridian charts; MetaTrader's indicator formulas as Meridian studies |
@@ -74,7 +70,6 @@ pure logic for risk sizing (`risk.ts`), currency valuation (`valuation.ts`) and 
 | `src/lib/layout-sync.ts` | Crosshair, time and date range sync between the charts of a tab |
 | `src/components/chart/` | Chart windows, the layout picker and the trade overlay (order and position lines aligned to the Meridian price scale) |
 | `src/components/dialogs/` | Order, modify, login and other dialogs |
-| `src/components/pages/` | Trade Copier, Signals and Automation workspaces |
 
 ## Data flow
 
@@ -122,14 +117,12 @@ an order is submitted, the status bar shows the order in flight and then its res
 rows for a position or order with a request in flight are disabled until it settles.
 
 A request whose outcome is unknown, for example after a disconnection, is reported as unknown and is
-never repeated. The engines follow the same rule: the copier looks for a matching position and the
-trade manager pauses the rule.
+never repeated.
 
 ### Accounts
 
 `SessionPool` keeps one link per account. The Trading workspace uses the active account's link.
-The copier and signal sources acquire links for the other accounts they need. MT5 allows one web
-session per login, so every account has exactly one link.
+MT5 allows one web session per login, so every account has exactly one link.
 
 Broker traffic uses Chromium's persistent broker session. One hidden relay page per broker origin
 owns its WebSockets and remains available for 30 seconds after its last socket closes, allowing
@@ -147,10 +140,6 @@ Main process files live in the application data directory (see
 |---|---|
 | `connection.json` | Current server address |
 | `accounts.json` | Saved accounts and encrypted passwords |
-| `automation.json` | Position rules, guards and guard state |
-| `copier.json`, `copier-log.jsonl` | Copier configuration, mappings and log |
-| `webhooks.json`, `signals.jsonl` | Signal sources (secrets encrypted) and the signal log |
-| `signal-tickets.json` | Tickets opened by each signal source |
 | `risk-preferences.json` | The chart risk planner's mode and amount |
 | `broker-servers.json`, `broker-terminals.json` | Cached server list and resolved broker addresses |
 
@@ -163,8 +152,6 @@ storage under `openterm.*` keys.
   sent to the renderer after login.
 - A guessed broker address receives a password only after the user approves it. Addresses are
   remembered only after a successful login.
-- The webhook server binds to `127.0.0.1` by default. It uses constant-time secret comparison,
-  HMAC with a replay window, lockouts, rate limits and a body size limit.
 - The Content Security Policy allows only the app's own scripts.
 
 See [SECURITY.md](../../SECURITY.md) for how to report a vulnerability.

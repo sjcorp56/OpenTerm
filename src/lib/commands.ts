@@ -65,7 +65,7 @@ export function toggleOneClick(): void {
   }
   if (!state.hasAcceptedOneClick) {
     const isAccepted = window.confirm(
-      'One Click Trading sends market orders immediately, without a confirmation dialog. ' +
+      'The chart trading panel sends market orders when you press Confirm. Closing positions from the chart does not ask for confirmation. ' +
         'You accept responsibility for trades placed this way. Enable One Click Trading?',
     );
     if (!isAccepted) {
@@ -103,7 +103,8 @@ function pageForKey(key: string) {
 }
 
 function isReplayInFront(): boolean {
-  return replay.get().session?.tabId === workspace.get().activeTabId;
+  const current = replay.get().session;
+  return current?.purpose === 'backtest' && current.tabId === workspace.get().activeTabId;
 }
 
 // Duck-typed: keys pressed in a chart's pop-out window come from that window's elements.
@@ -146,8 +147,6 @@ export function handleShortcut(event: KeyboardEvent): boolean {
     // A running backtest's ticket is not live trading, so F9 still opens it there.
     const isBacktestTicket = event.key === 'F9' && isBacktestingChart(activeChart(workspace.get())?.id);
     if (isAnalysis && !isBacktestTicket && (event.key === 'F9' || event.altKey && key === 'b' || isCtrl && (key === 't' || key === 'n' || !!pageForKey(key)))) return undefined;
-    // TradingView's key for the Indicators dialog.
-    if (event.key === '/' && !isCtrl && !event.altKey) return () => openDialog({ kind: 'indicators' });
     if (event.key === 'F9') return () => newOrder();
     if (event.key === 'F11') return toggleFullScreen;
     if (event.key === 'F4' && isCtrl) return closeActiveChart;

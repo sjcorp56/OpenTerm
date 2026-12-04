@@ -1,40 +1,18 @@
-import { automationStore } from '../lib/automation';
-import { journalingStore } from '../lib/journaling';
 import { connectProfile } from '../lib/accounts';
 import { openContextMenu } from '../lib/context-menu';
 import { session, signInName } from '../lib/session';
 import { useStore } from '../lib/store';
-import { openDialog, pages, workspace, type Page } from '../lib/workspace';
-import { chooseMode, interfaceModes, modeOf } from '../lib/backtest/runtime';
+import { openDialog, pages, workspace } from '../lib/workspace';
 import { MenuBar } from './MenuBar';
-import { hintProps } from './ui/Hint';
 import { Icon } from './ui/Icon';
-
-function useBadges(): Partial<Record<Page, number>> {
-  const copier = useStore(automationStore, (state) => {
-    const accounts = new Set(state.copier.configs.filter((config) => config.status !== 'disabled').flatMap((config) => [config.masterId, ...config.followers.map((follower) => follower.accountId)]));
-    return state.copier.links.filter((link) => link.state === 'failed' && accounts.has(link.accountId)).length + state.copier.protections.filter((item) => item.trippedAt).length;
-  });
-  const signals = useStore(automationStore, (state) => {
-    const webhooks = state.webhooks;
-    if (!webhooks?.settings.isEnabled) return 0;
-    const accounts = new Set(webhooks.settings.sources.filter((source) => source.isEnabled).map((source) => source.accountId));
-    return (webhooks.status.error ? 1 : 0) + state.copier.links.filter((link) => link.state === 'failed' && accounts.has(link.accountId)).length;
-  });
-  const automation = useStore(automationStore, (state) => state.manager.guardStates.filter((item) => item.trippedAt).length);
-  const journaling = useStore(journalingStore, (state) => state.view?.isReconnectNeeded ? 1 : 0);
-  return { copier, signals, automation, journaling };
-}
 
 function WorkspaceTabs() {
   const page = useStore(workspace, (state) => state.page);
-  const badges = useBadges();
   return (
     <div className="app-bar-tabs" role="tablist" aria-label="Workspaces">
       {pages.map((item) => (
         <button key={item.key} type="button" role="tab" aria-selected={page === item.key} className={page === item.key ? 'is-active' : ''} title={`${item.label} (${item.shortcut})`} onClick={() => workspace.set({ page: item.key })}>
           {item.label}
-          {!!badges[item.key] && <span className="tab-badge" aria-label={`${badges[item.key]} problems`}>{badges[item.key]}</span>}
         </button>
       ))}
     </div>
@@ -45,34 +23,14 @@ interface BackgroundActivityProps {
   isAnalysis: boolean;
 }
 
-// What keeps running out of sight: always the copiers and signals, and in analysis mode, where the
-// toolbox is hidden, the open positions too.
+// In analysis mode the toolbox is hidden, but positions remain open.
 function BackgroundActivity({ isAnalysis }: BackgroundActivityProps) {
-  const activeCopiers = useStore(automationStore, (state) => state.copier.configs.filter((config) => config.status === 'enabled').length);
-  const isSignalsRunning = useStore(automationStore, (state) => !!state.webhooks?.status.isRunning && !state.webhooks.settings.isPaused);
   const positionCount = useStore(session, (state) => state.positions.length);
   const parts = [
-    activeCopiers > 0 && `${activeCopiers} copier${activeCopiers === 1 ? '' : 's'}`,
-    isSignalsRunning && 'Signals on',
     isAnalysis && positionCount > 0 && `${positionCount} open position${positionCount === 1 ? '' : 's'}`,
   ].filter(Boolean);
   if (!parts.length) return null;
   return <span className="status-dot is-good app-bar-activity" title="Running in the background">{parts.join(' · ')}</span>;
-}
-
-// Trade, Analysis and Backtest, in the order `interfaceModes` declares them.
-function ModeSwitch() {
-  const mode = useStore(workspace, modeOf);
-  return (
-    <div className="mode-switch" role="radiogroup" aria-label="Mode">
-      {interfaceModes.map((candidate) => (
-        <button key={candidate.key} type="button" role="radio" aria-checked={candidate.key === mode} aria-label={candidate.label} className={candidate.key === mode ? `is-active is-${candidate.key}` : ''} onClick={() => chooseMode(candidate.key)} {...hintProps({ title: candidate.label, shortcut: candidate.key === 'backtest' ? undefined : 'Ctrl+Shift+A', description: candidate.description })}>
-          <Icon name={candidate.icon} size={14} />
-          <span className="mode-switch-label">{candidate.label}</span>
-        </button>
-      ))}
-    </div>
-  );
 }
 
 function AccountChip() {
@@ -108,7 +66,7 @@ function AccountChip() {
   );
 }
 
-// One row for the whole application: menus, the workspace being shown, the mode and the account.
+// One row for the whole application: menus, the workspace being shown and the account.
 // Analysis mode only ever shows the chart workspace, so its tabs give way there.
 export function AppBar() {
   const isAnalysis = useStore(workspace, (state) => state.isAnalysisMode);
@@ -118,7 +76,6 @@ export function AppBar() {
       {!isAnalysis && <WorkspaceTabs />}
       <div className="app-bar-end">
         <BackgroundActivity isAnalysis={isAnalysis} />
-        <ModeSwitch />
         <AccountChip />
       </div>
     </header>

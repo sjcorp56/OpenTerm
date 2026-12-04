@@ -239,7 +239,6 @@ export function ModifyPositionDialog({ ticket }: ModifyPositionDialogProps) {
           </section>
 
           <footer className="position-tools">
-            <button type="button" className="is-link" onClick={() => openDialog({ kind: 'manage', ticket })}>Trailing stop, partial targets…</button>
             {canCloseBy && <button type="button" className="is-link" onClick={() => openDialog({ kind: 'closeBy', ticket })}>Close by opposite…</button>}
             <button type="button" className="is-link" disabled={isBusy} onClick={() => void reverse()}>Reverse</button>
             <button type="button" className="is-link" onClick={() => openDialog({ kind: 'order', symbol: position.symbol, type: position.side })}>Add to position…</button>

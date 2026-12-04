@@ -11,12 +11,11 @@ import { useStore } from '../../lib/store';
 import { focusChart, marketTabs, workspace } from '../../lib/workspace';
 import { BacktestTransport } from '../backtest/BacktestTransport';
 import { ChartLayout } from '../ChartWorkspace';
-import { ChartTypePicker, IndicatorsButton, SymbolPicker, TimeframePicker, ToolButton, ToolGroup } from '../Toolbar';
+import { ChartTypePicker, SymbolPicker, TimeframePicker, ToolButton, ToolGroup } from '../Toolbar';
 import { Icon } from '../ui/Icon';
 import { SurfaceProvider, useSurface } from '../ui/Surface';
 import { DrawingRail } from './DrawingRail';
 import { LayoutPicker } from './LayoutPicker';
-import { ReplayToolbar } from './ReplayToolbar';
 
 const copyMark = 'data-openterm-copy';
 // A fresh frame name per window: reusing one can hand back a window that is still closing.
@@ -162,7 +161,6 @@ function TabPopoutBar({ tab, title }: TabPopoutBarProps) {
       <span className="toolbar-divider" />
       <ToolGroup label="Chart">
         <ChartTypePicker chartId={chartId} />
-        <IndicatorsButton chartId={chartId} />
       </ToolGroup>
       <span className="toolbar-divider" />
       <ToolGroup label="Edit">
@@ -280,7 +278,6 @@ function PopoutTab({ tab, title, mode }: PopoutTabProps) {
         <ChartLayout tabs={[tab]} tab={tab} isLite={!isFull} />
         {isFull && replayPurpose === 'backtest' && replayTabId === tab.id && <BacktestTransport />}
       </div>
-      {isFull && replayPurpose === 'replay' && replayTabId === tab.id && <ReplayToolbar />}
       {!isFull && <LiteBar tab={tab} title={title} />}
     </div>
   );

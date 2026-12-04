@@ -11,7 +11,6 @@ import {
   togglePanel,
   zoom,
 } from '../lib/commands';
-import { indicatorMenuItems, studyTitle } from '../lib/indicator-menu';
 import { setThemePreference, systemThemeId, themeGroups } from '../lib/theme';
 import { useStore } from '../lib/store';
 import { appZoom, stepAppZoom } from '../lib/app-zoom';
@@ -138,7 +137,6 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
     {
       label: 'Insert',
       items: [
-        ...indicatorMenuItems(chart?.id),
         {
           label: 'Objects',
           isDisabled: !hasChart,
@@ -152,14 +150,6 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
         ...chartTypes.map((type) => ({ label: type.label, shortcut: type.shortcut, isChecked: chart?.type === type.key, isDisabled: !hasChart, action: () => setChartType(type.key) })),
         separator,
         { label: 'Timeframes', isDisabled: !hasChart, items: timeframeMenuItems(chart?.timeframe, setTimeframe) },
-        {
-          label: 'Indicators List',
-          isDisabled: !chart?.indicators.length,
-          items: (chart?.indicators ?? []).map((indicator) => ({
-            label: `Delete ${studyTitle(indicator.kind)}`,
-            action: () => updateActiveChart((current) => ({ indicators: current.indicators.filter((candidate) => candidate.id !== indicator.id) })),
-          })),
-        },
         { label: 'Templates', isDisabled: !hasChart, items: [
           { label: 'Save Template...', action: () => chart && openDialog({ kind: 'template', chartId: chart.id }) },
           ...state.templates.map((template) => ({ label: template.name, action: () => chart && loadTemplate(chart.id, template.name) })),
@@ -182,7 +172,6 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
       items: [
         ...(isBacktesting ? [{ label: 'Place Backtest Order', shortcut: 'F9', action: () => newOrder() }] : unlessAnalysis([{ label: 'New Order', shortcut: 'F9', isDisabled: isReplaying || isDataOnly, action: () => newOrder() }])),
         { label: 'Backtest Sessions...', action: () => openDialog({ kind: 'backtests' }) },
-        { label: 'Price Alerts...', action: () => openDialog({ kind: 'alerts' }) },
         ...unlessAnalysis([{ label: 'One Click Trading', isChecked: state.isOneClickEnabled, action: toggleOneClick }]),
         separator,
         { label: 'Options', shortcut: 'Ctrl+O', action: () => openDialog({ kind: 'connection' }) },

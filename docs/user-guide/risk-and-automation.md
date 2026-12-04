@@ -1,5 +1,8 @@
 # Risk and automation
 
+> Historical guide: the Automation workspace, automatic trade management and guards are no longer
+> available. Risk-based orders and manually requested bulk actions remain available.
+
 OpenTerm5 includes the tools traders usually add to MetaTrader 5 with Expert Advisors: order sizing
 from risk, automatic trade management and account-wide limits. They live in the **Automation**
 workspace (Ctrl+4), the order dialog and the chart.
