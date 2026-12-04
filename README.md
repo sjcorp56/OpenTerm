@@ -424,6 +424,30 @@ npm run dev
 Then choose **File → Login to Trade Account**, search for your broker's server and log in. Start with
 a demo account and have a play.
 
+For an experimental browser preview, close the desktop application, run
+`npm run dev:web-preview` and open http://localhost:3000. The browser starts a local session
+automatically; no token entry is needed. Wait for Vite to report that it is ready before opening the page.
+The preview runs Electron in the background and supports MT5 login
+to verified or previously saved broker addresses. Passwords pass through the browser to the local
+backend; choose **Save password securely** to use OS-backed storage for automatic login. The
+loopback-only bridge trusts local processes and permits one browser tab at a time. Close other
+tabs if the connection is in use; the remaining tab retries automatically. Do not expose the
+preview to the network.
+In Trading Accounts, you can add, connect, edit or forget MT5 profiles; forgetting the active
+account disconnects it and removes its saved password.
+The application does not store passwords in browser local storage. Manual MT5 orders are available
+for demo and live accounts; live orders use real funds. In the bottom-center quick-order panel,
+Buy or Sell opens a market-order preview. Drag the SL and TP lines to adjust the levels and see
+estimated outcomes on the chart in your account currency, excluding fees and slippage.
+**Confirm** below Buy and Sell submits the order with those levels; **Cancel** sends nothing.
+Other order entry and existing position edits
+are unchanged. Automated position management, guard close-all actions,
+copier, signals, risk-based tickets, exchange login and other main-process features are unavailable.
+Manual browser trading has not yet been verified. If an order outcome is unknown, check broker
+positions and history before attempting it again; the bridge does not automatically retry orders.
+See the
+[web migration report](docs/development/web-migration-report.md) for the current status.
+
 ### A few shortcuts worth learning first
 
 | Keys | What it does |

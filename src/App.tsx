@@ -37,6 +37,8 @@ import { handleShortcut } from './lib/commands';
 import { dockItems } from './lib/dock';
 import { useStore } from './lib/store';
 import { closeDialog, workspace, type Dialog } from './lib/workspace';
+import { isWebPreview } from './lib/web-preview';
+import { chooseMode } from './lib/backtest/runtime';
 
 interface ActiveDialogProps {
   dialog: Dialog;
@@ -96,6 +98,13 @@ export function App() {
   const state = useStore(workspace, (current) => current);
   const isAnalysis = state.isAnalysisMode;
   const page = isAnalysis ? 'trading' : state.page;
+
+  useEffect(() => {
+    if (isWebPreview) {
+      chooseMode('trade');
+      workspace.set({ page: 'trading' });
+    }
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

@@ -24,4 +24,13 @@ export function isTimeframe(timeframe: string): boolean {
   }
 }
 
+export function countdownToBarClose(open: number, timeframe: string, now: number): number | null {
+  const month = /^(\d*)M$/.exec(timeframe.trim());
+  const start = new Date(open);
+  const end = month
+    ? Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + Number(month[1] || 1), 1)
+    : open + timeframeMs(timeframe);
+  return now >= open && now < end ? end - now : null;
+}
+
 export const timeUnits = { SECOND, MINUTE, HOUR, DAY };

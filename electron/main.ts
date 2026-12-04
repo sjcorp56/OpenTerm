@@ -39,10 +39,12 @@ import { mainSyncSources } from './sync-main-sources';
 import { RendererSources } from './sync-renderer';
 import { SyncService, type LiveAccount } from './sync-service';
 import { SYNC_FILE_EXTENSION } from './file-remote';
+import { WebPreviewServer } from './web-preview-server';
 
 migrateLegacyProfile();
 
 const devUrl = process.env.OPENTERM_DEV_URL;
+const isWebPreview = process.env.OPENTERM_WEB_PREVIEW === '1';
 const device = new DeviceIdentity(path.join(app.getPath('userData'), 'device.json'), () => {
   const display = screen.getPrimaryDisplay();
   return { scale: display.scaleFactor, width: display.size.width, height: display.size.height, platform: navigatorPlatform(process.platform, process.arch), language: app.getLocale() };
@@ -74,9 +76,11 @@ let activeAccount: string | null = null;
 let accounts: AccountRegistry | undefined;
 let window: BrowserWindow | undefined;
 let settings: ConnectionSettings;
+let webPreview: WebPreviewServer | undefined;
 
 function send(event: TerminalEvent, data: unknown): void {
   window?.webContents.send('terminal:event', event, data);
+  webPreview?.publish(event, data);
 }
 
 function sendAutomation(event: AutomationEvent, data: unknown): void {
@@ -489,7 +493,7 @@ function savedExchangeLogin(profile: AccountProfile, isPasswordSaved: boolean): 
   return { ...credentials, label: profile.label, isPasswordSaved };
 }
 
-ipcMain.handle('terminal:request', async (_event, method: TerminalMethod, params: unknown) => {
+async function terminalRequest(method: TerminalMethod, params: unknown, expectedAccount?: string) {
   try {
     if (method === 'accounts.list') return { result: accountProfiles() };
     if (method === 'accounts.signIn') return { result: signIn };
@@ -542,40 +546,60 @@ ipcMain.handle('terminal:request', async (_event, method: TerminalMethod, params
     await settledConnection();
     if (method === 'order.send') {
       const request = params as TerminalMethods['order.send'][0];
+      const previewAccount = isWebPreview ? activeAccount : null;
+      const previewLoginAt = uiLoginAt;
+      if (isWebPreview) {
+        const account = uiAccount;
+        if (!automation || !previewAccount || previewAccount !== expectedAccount || !account || !direct.loggedIn) throw new Error('Browser trading requires the active account and initialized trade guards.');
+        const snapshot = await direct.request('trade.snapshot', {});
+        if (isChanging || !direct.loggedIn || uiLoginAt !== previewLoginAt || activeAccount !== previewAccount || pool.activeAccount !== previewAccount || !snapshot.account || snapshot.account.tradeMode !== account.tradeMode || snapshot.account.login !== account.login || snapshot.account.server !== account.server) {
+          throw new Error('The active account changed. Check the account and try again.');
+        }
+        pool.forwardUi('trade', snapshot);
+      }
       const isOpening = request.action === 'pending' || request.action === 'deal' && !request.position && !!orderType(request.type ?? '');
       const blocked = isOpening ? await automation?.canOpen(activeAccount, request.symbol, request.volume) : null;
       if (blocked) throw new Error(blocked);
+      if (isWebPreview && (isChanging || !direct.loggedIn || uiLoginAt !== previewLoginAt || activeAccount !== previewAccount || pool.activeAccount !== previewAccount)) throw new Error('The active account changed before the order was sent.');
     }
     return { result: await direct.request(method, params as never) };
   } catch (error) {
     return { error: { code: 0, message: (error as Error).message } };
   }
-});
-ipcMain.handle('terminal:link', () => direct.state);
-ipcMain.handle('automation:request', async (_event, method: AutomationMethod, params: unknown) => {
+}
+
+async function automationRequest(method: AutomationMethod, params: unknown) {
   try {
     if (!automation) throw new Error('Automation is still starting');
     return { result: await automation.handle(method, params) };
   } catch (error) {
     return { error: { code: 0, message: (error as Error).message } };
   }
-});
-ipcMain.handle('journaling:request', async (_event, method: JournalingMethod, params: unknown) => {
+}
+
+async function journalingRequest(method: JournalingMethod, params: unknown) {
   try {
     if (!journaling) throw new Error('Journaling is still starting');
     return { result: await journaling.handle(method, params as never) };
   } catch (error) {
     return { error: { code: 0, message: (error as Error).message } };
   }
-});
-ipcMain.handle('sync:request', async (_event, method: SyncMethod, params: unknown) => {
+}
+
+async function syncRequest(method: SyncMethod, params: unknown) {
   try {
     if (!sync) throw new Error('Sync is still starting');
     return { result: await sync.handle(method, params as never) };
   } catch (error) {
     return { error: { code: 0, message: (error as Error).message } };
   }
-});
+}
+
+ipcMain.handle('terminal:request', (_event, method: TerminalMethod, params: unknown) => terminalRequest(method, params));
+ipcMain.handle('terminal:link', () => direct.state);
+ipcMain.handle('automation:request', (_event, method: AutomationMethod, params: unknown) => automationRequest(method, params));
+ipcMain.handle('journaling:request', (_event, method: JournalingMethod, params: unknown) => journalingRequest(method, params));
+ipcMain.handle('sync:request', (_event, method: SyncMethod, params: unknown) => syncRequest(method, params));
 // Only the main window serves the stores; pop-outs share its page but have no preload of their own.
 const isMainWindow = (sender: Electron.WebContents) => !!window && !window.isDestroyed() && sender === window.webContents;
 ipcMain.on('sync:source-ready', (event) => {
@@ -585,14 +609,15 @@ ipcMain.on('sync:source-ready', (event) => {
 });
 ipcMain.on('sync:source-reply', (event, id: unknown, reply: unknown) => { if (isMainWindow(event.sender) && typeof id === 'number') syncSources.receive(id, reply); });
 ipcMain.on('sync:changed', (event) => { if (isMainWindow(event.sender)) sync?.noteLocalChange(); });
-ipcMain.handle('updates:request', async (_event, method: UpdateMethod, params: unknown) => {
+async function updatesRequest(method: UpdateMethod, params: unknown) {
   try {
     if (!updates) throw new Error('Updates are still starting');
     return { result: await updates.handle(method, params as never) };
   } catch (error) {
     return { error: { code: 0, message: (error as Error).message } };
   }
-});
+}
+ipcMain.handle('updates:request', (_event, method: UpdateMethod, params: unknown) => updatesRequest(method, params));
 ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('zoom:step', (_event, step: unknown) => isZoomStep(step) ? zoom.step(step) : 1);
 ipcMain.handle('settings:save', async (_event, next: ConnectionSettings) => changeConnection(async () => {
@@ -622,6 +647,7 @@ app.on('open-url', (event, url) => {
 });
 
 if (!app.requestSingleInstanceLock()) {
+  if (isWebPreview) console.error('Browser preview cannot start while another OpenTerm instance is running. Close it and retry.');
   app.quit();
 } else {
   if (app.isPackaged) app.setAsDefaultProtocolClient(protocolScheme);
@@ -635,6 +661,7 @@ if (!app.requestSingleInstanceLock()) {
     if (link) receiveLink(link);
   });
   app.whenReady().then(async () => {
+    if (isWebPreview) console.log('Starting browser preview backend...');
     installMenu();
     settings = await loadSettings();
     await zoom.load();
@@ -660,44 +687,46 @@ if (!app.requestSingleInstanceLock()) {
     await journaling.init();
     // Before the automatic login, which first asks whether the account is open on another computer.
     // Its own in-memory session, so no cookie from any other site ever rides along to GitHub.
-    const syncSession = session.fromPartition('sync');
-    sync = new SyncService({
-      dir: app.getPath('userData'),
-      fetch: (url, init) => syncSession.fetch(url, init),
-      cipher: secretCipher,
-      platform: process.platform,
-      appVersion: app.getVersion(),
-      deviceName: os.hostname(),
-      send: sendSync,
-      journal: (message) => journal(message, 'Sync'),
-      openExternal: (url) => shell.openExternal(url),
-      revealFile: (file) => shell.showItemInFolder(file),
-      sources: () => [
-        ...mainSyncSources({
-          accounts: () => accounts, automation: () => automation, device, onAccountsChanged: () => send('accounts', accountProfiles()), journal: (message) => journal(message, 'Sync'),
-        }),
-        ...syncSources.sources(),
-      ],
-      liveAccounts,
-      releaseAccounts,
-      chooseFile: async (mode) => {
-        const filters = [{ name: 'OpenTerm5 sync file', extensions: [SYNC_FILE_EXTENSION] }];
-        if (mode === 'open') {
-          const result = window ? await dialog.showOpenDialog(window, { title: 'Open sync file', filters, properties: ['openFile'] }) : null;
-          return result && !result.canceled ? result.filePaths[0] ?? null : null;
-        }
-        const result = window ? await dialog.showSaveDialog(window, { title: 'Create sync file', defaultPath: `OpenTerm5.${SYNC_FILE_EXTENSION}`, filters }) : null;
-        return result && !result.canceled ? result.filePath ?? null : null;
-      },
-    });
-    await sync.init();
-    pool.on('state', () => sync?.presenceChanged());
+    if (!isWebPreview) {
+      const syncSession = session.fromPartition('sync');
+      sync = new SyncService({
+        dir: app.getPath('userData'),
+        fetch: (url, init) => syncSession.fetch(url, init),
+        cipher: secretCipher,
+        platform: process.platform,
+        appVersion: app.getVersion(),
+        deviceName: os.hostname(),
+        send: sendSync,
+        journal: (message) => journal(message, 'Sync'),
+        openExternal: (url) => shell.openExternal(url),
+        revealFile: (file) => shell.showItemInFolder(file),
+        sources: () => [
+          ...mainSyncSources({
+            accounts: () => accounts, automation: () => automation, device, onAccountsChanged: () => send('accounts', accountProfiles()), journal: (message) => journal(message, 'Sync'),
+          }),
+          ...syncSources.sources(),
+        ],
+        liveAccounts,
+        releaseAccounts,
+        chooseFile: async (mode) => {
+          const filters = [{ name: 'OpenTerm5 sync file', extensions: [SYNC_FILE_EXTENSION] }];
+          if (mode === 'open') {
+            const result = window ? await dialog.showOpenDialog(window, { title: 'Open sync file', filters, properties: ['openFile'] }) : null;
+            return result && !result.canceled ? result.filePaths[0] ?? null : null;
+          }
+          const result = window ? await dialog.showSaveDialog(window, { title: 'Create sync file', defaultPath: `OpenTerm5.${SYNC_FILE_EXTENSION}`, filters }) : null;
+          return result && !result.canceled ? result.filePath ?? null : null;
+        },
+      });
+      await sync.init();
+      pool.on('state', () => sync?.presenceChanged());
+    }
     const recent = accounts?.list()[0];
-    const automatic = recent?.isPasswordSaved && recent.hasPassword && (isExchangePlatform(recent.platform) || recent.webEndpoint === settings.webEndpoint) ? recent : undefined;
+    const automatic = recent?.isPasswordSaved && recent.hasPassword && (!isWebPreview || recent.platform === 'mt5') && (isExchangePlatform(recent.platform) || recent.webEndpoint === settings.webEndpoint) ? recent : undefined;
     // Announced before the window loads and before the endpoint connects, so the window never looks logged out meanwhile.
     if (automatic) setSignIn({ ...profileTarget(automatic), state: 'signing-in' });
     const announced = signIn;
-    createWindow();
+    if (!isWebPreview) createWindow();
     await applySettings();
     if (automatic) {
       try {
@@ -720,7 +749,7 @@ if (!app.requestSingleInstanceLock()) {
       clientId: () => device.clientId.toString('hex'),
       onSecretsSaved: () => sync?.noteLocalChange(),
     });
-    await automation.init();
+    await automation.init({ isManualOnly: isWebPreview });
     // Squirrel.Mac only installs signed builds, so macOS checks and links to the release page.
     const isMac = process.platform === 'darwin';
     updates = new UpdateService({
@@ -739,12 +768,15 @@ if (!app.requestSingleInstanceLock()) {
     powerMonitor.on('lock-screen', () => sync?.wake());
     powerMonitor.on('resume', () => sync?.wake());
     powerMonitor.on('unlock-screen', () => sync?.wake());
-    app.on('activate', () => !window && createWindow());
+    if (isWebPreview) {
+      webPreview = new WebPreviewServer({ request: terminalRequest, link: () => direct.state, accountId: () => activeAccount });
+      await webPreview.start();
+    } else app.on('activate', () => !window && createWindow());
   });
 }
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+  if (!isWebPreview && process.platform !== 'darwin') {
     app.quit();
   }
 });
@@ -758,6 +790,7 @@ app.on('before-quit', (event) => {
     return;
   }
   updates?.shutdown();
+  webPreview?.close();
   sync?.shutdown();
   void automation?.shutdown();
   journaling?.shutdown();

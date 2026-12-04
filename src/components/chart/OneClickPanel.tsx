@@ -18,7 +18,7 @@ interface QuickTradePanelProps {
 // Sell and buy at market with a volume between them, on the chart. The live One-Click panel and
 // the backtest's panel are the same strip over different brokers.
 export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volumeStep, canTrade, onTrade }: QuickTradePanelProps) {
-  const [volume, setVolume] = useState(0.1);
+  const [volume, setVolume] = useState(0.01);
   const [pendingSide, setPendingSide] = useState<'buy' | 'sell' | null>(null);
   const isQuoted = bid !== undefined && ask !== undefined;
 

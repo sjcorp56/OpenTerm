@@ -6,6 +6,7 @@ import { session, signInName } from '../lib/session';
 import { useStore } from '../lib/store';
 import { openDialog, pages, workspace, type Page } from '../lib/workspace';
 import { chooseMode, interfaceModes, modeOf } from '../lib/backtest/runtime';
+import { isWebPreview } from '../lib/web-preview';
 import { MenuBar } from './MenuBar';
 import { hintProps } from './ui/Hint';
 import { Icon } from './ui/Icon';
@@ -31,7 +32,7 @@ function WorkspaceTabs() {
   const badges = useBadges();
   return (
     <div className="app-bar-tabs" role="tablist" aria-label="Workspaces">
-      {pages.map((item) => (
+      {pages.filter((item) => !isWebPreview || item.key === 'trading').map((item) => (
         <button key={item.key} type="button" role="tab" aria-selected={page === item.key} className={page === item.key ? 'is-active' : ''} title={`${item.label} (${item.shortcut})`} onClick={() => workspace.set({ page: item.key })}>
           {item.label}
           {!!badges[item.key] && <span className="tab-badge" aria-label={`${badges[item.key]} problems`}>{badges[item.key]}</span>}
@@ -65,7 +66,7 @@ function ModeSwitch() {
   const mode = useStore(workspace, modeOf);
   return (
     <div className="mode-switch" role="radiogroup" aria-label="Mode">
-      {interfaceModes.map((candidate) => (
+      {interfaceModes.filter((candidate) => !isWebPreview || candidate.key === 'trade').map((candidate) => (
         <button key={candidate.key} type="button" role="radio" aria-checked={candidate.key === mode} aria-label={candidate.label} className={candidate.key === mode ? `is-active is-${candidate.key}` : ''} onClick={() => chooseMode(candidate.key)} {...hintProps({ title: candidate.label, shortcut: candidate.key === 'backtest' ? undefined : 'Ctrl+Shift+A', description: candidate.description })}>
           <Icon name={candidate.icon} size={14} />
           <span className="mode-switch-label">{candidate.label}</span>

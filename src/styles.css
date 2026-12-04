@@ -2765,6 +2765,31 @@ pre {
   align-items: baseline;
 }
 
+.quick-order-panel {
+  top: auto;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+}
+
+.quick-order-panel fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.quick-order-panel .planner-hint.is-loss {
+  color: var(--loss);
+}
+
+.quick-order-panel .one-click {
+  position: static;
+  box-shadow: none;
+}
+
 .planner-panel .segmented {
   align-self: stretch;
 }

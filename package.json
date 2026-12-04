@@ -30,6 +30,7 @@
   "main": "dist-electron/electron/main.js",
   "scripts": {
     "dev": "concurrently -k -n vite,electron \"vite\" \"npm:dev:electron\"",
+    "dev:web-preview": "concurrently -k -n vite,backend \"wait-on tcp:127.0.0.1:3001 && cross-env VITE_OPENTERM_WEB_PREVIEW=1 vite --host 127.0.0.1 --port 3000 --strictPort\" \"tsc -p tsconfig.electron.json && cross-env OPENTERM_WEB_PREVIEW=1 electron .\"",
     "dev:electron": "tsc -p tsconfig.electron.json && wait-on tcp:5199 && cross-env OPENTERM_DEV_URL=http://localhost:5199 electron .",
     "build": "tsc -p tsconfig.json --noEmit && vite build && tsc -p tsconfig.electron.build.json",
     "start": "electron .",

@@ -284,5 +284,5 @@ export function startSession(): void {
     if (link.state === 'open') {
       void refreshSession();
     }
-  });
+  }).catch((error: Error) => log(`Connection status unavailable: ${error.message}`, 'Network'));
 }

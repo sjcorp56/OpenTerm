@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatCrosshairTime, precisionOf } from './core/format';
+import { formatCountdown, formatCrosshairTime, precisionOf } from './core/format';
 import { PriceScale, priceTicks } from './core/price-scale';
 import { candleWidths } from './core/candles';
 import { TimeScale } from './core/time-scale';
 import { timeTicks } from './core/time-ticks';
-import { isTimeframe, timeframeMs } from './core/timeframes';
+import { countdownToBarClose, isTimeframe, timeframeMs } from './core/timeframes';
 import { cursorTools, toolGroups } from './drawings/catalogue';
 import { alignTo45, extend, hitShape, ShapeList } from './drawings/shapes';
 import { styleFor, toolDefinitions } from './drawings/tools';
@@ -20,6 +20,25 @@ test('timeframes cover seconds through months', () => {
   assert.equal(timeframeMs('1M'), 30 * 86_400_000);
   assert.equal(isTimeframe('7x'), false);
   assert.equal(isTimeframe(''), false);
+});
+
+test('bar countdown follows the bar clock and hides before the open or after the close', () => {
+  const open = Date.UTC(2026, 6, 15, 15);
+  const utc = Date.UTC(2026, 6, 15, 12, 15);
+  assert.equal(countdownToBarClose(open, '60', utc + 3 * 3_600_000), 45 * 60_000);
+  assert.equal(countdownToBarClose(open, '60', open - 1), null);
+  assert.equal(countdownToBarClose(open, '60', open + 3_600_000), null);
+  assert.equal(formatCountdown(countdownToBarClose(open, '5s', open + 4_500)!), '00:01');
+});
+
+test('daily, weekly and calendar-month bars count down to their actual end', () => {
+  const day = Date.UTC(2026, 1, 28);
+  assert.equal(countdownToBarClose(day, '1D', day + 12 * 3_600_000), 12 * 3_600_000);
+  assert.equal(countdownToBarClose(day, '1W', day + 6 * 86_400_000), 86_400_000);
+  const february = Date.UTC(2024, 1, 1);
+  assert.equal(countdownToBarClose(february, '1M', Date.UTC(2024, 1, 29)), 86_400_000);
+  assert.equal(countdownToBarClose(february, '1M', Date.UTC(2024, 2, 1)), null);
+  assert.equal(countdownToBarClose(february, '2M', Date.UTC(2024, 2, 31)), 86_400_000);
 });
 
 test('the time scale maps bars, times and pixels both ways, and extrapolates past the data', () => {

@@ -4,7 +4,7 @@ import type { Timeframe } from '../../shared/protocol';
 import { feedSymbols, loadFeedSymbols } from './feed-symbols';
 import { mt5Provider, toChartBar } from './mt5-provider';
 import { fromChartTimeframe, isSecondsTimeframe } from './mt5-timeframes';
-import { log, terminal } from './session';
+import { log, session, terminal } from './session';
 
 // Seconds charts are built from the broker's quotes, which a data feed does not supply.
 function timeframeOf(value: string): Timeframe {
@@ -55,4 +55,9 @@ export const chartProvider: DataProvider = {
   subscribe: (ticker, timeframe, onBar) => providerOf(ticker).subscribe!(ticker, timeframe, onBar),
   subscribeQuotes: (ticker, onPrice) => providerOf(ticker).subscribeQuotes?.(ticker, onPrice) ?? (() => {}),
   getSymbolInfo: (ticker) => providerOf(ticker).getSymbolInfo!(ticker),
+  chartTime: (ticker, utcMs) => {
+    const { account, status } = session.get();
+    const offset = isBrokerSymbol(ticker) && status?.mode === 'mt5-web' ? account?.utcOffsetSeconds : 0;
+    return utcMs + (typeof offset === 'number' && Number.isFinite(offset) ? offset * 1000 : 0);
+  },
 };

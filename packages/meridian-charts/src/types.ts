@@ -33,6 +33,8 @@ export interface DataProvider {
   // Streams quotes (epoch ms, in the bars' time base) that move the bar in progress between bars.
   subscribeQuotes?(symbol: string, onPrice: (price: number, time: number) => void): () => void;
   getSymbolInfo?(symbol: string): Promise<SymbolInfo | undefined>;
+  // Convert UTC milliseconds to the clock used by this symbol's bars.
+  chartTime?(symbol: string, utcMs: number): number;
 }
 
 export type PriceStyle = 'candles' | 'hollow' | 'bars' | 'line' | 'area' | 'baseline' | 'heikinashi';

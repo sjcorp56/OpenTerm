@@ -137,11 +137,16 @@ export class AutomationHost {
     this.secrets = new JsonStore<StoredSecrets>(file('webhooks.json'), (value) => value as StoredSecrets, () => ({ isEncrypted: false, settings: this.settings, notifications: [] }));
   }
 
-  async init(): Promise<void> {
+  async init(options: { isManualOnly?: boolean } = {}): Promise<void> {
     const { deps } = this;
     await this.news.init();
     this.news.on('changed', (view) => deps.send('news', view));
-    await this.manager.init().catch((error: Error) => deps.journal(`Trade manager disabled: ${error.message}`, 'Automation'));
+    try {
+      await this.manager.init({ isAutomaticActionsEnabled: !options.isManualOnly });
+    } catch (error) {
+      if (options.isManualOnly) throw error;
+      deps.journal(`Trade manager disabled: ${(error as Error).message}`, 'Automation');
+    }
     deps.pool.setAdmission((accountId, request) => this.manager.admit(accountId, request));
     this.news.setActive(this.manager.state().guards.some(usesNews));
     this.manager.on('changed', (state: ManagerState) => {
@@ -149,6 +154,7 @@ export class AutomationHost {
       this.news.setActive(state.guards.some(usesNews));
     });
     this.manager.on('tripped', (accountId: string, reason: string) => this.notifier.notify('guard', 'Equity guard tripped', `${accountId.split('|').pop()}: ${reason}`));
+    if (options.isManualOnly) return;
     await this.copier.init().catch((error: Error) => deps.journal(`Copier disabled: ${error.message}`, 'Copier'));
     this.copier.on('changed', () => this.pushCopier());
     this.copier.on('log', (entry: CopierLogEntry) => {

@@ -7,6 +7,7 @@ import { indicatorFavorites } from '../lib/indicator-favorites';
 import { favoriteIndicatorItems, toggleIndicatorsDialog } from '../lib/indicator-menu';
 import { timeframeFavorites, timeframeMenuItems, toolbarTimeframes } from '../lib/timeframe-favorites';
 import { session, signingIn } from '../lib/session';
+import { isWebPreview } from '../lib/web-preview';
 import { useStore } from '../lib/store';
 import { useWatchedSpecs } from '../lib/watchlists';
 import { drawingSyncs } from '../lib/chart-layouts';
@@ -248,7 +249,7 @@ function TradingActions() {
   return (
     <ToolGroup label="Trading">
       <ToolButton icon="riskOrder" isActive={tool === 'riskOrder'} isDisabled={isDataOnly} hint={{ title: 'Risk Order', description: dataOnly || 'Drag the entry, then the stop loss and take profit on the chart; the volume follows your risk setting.' }} onClick={() => workspace.set({ tool: tool === 'riskOrder' ? 'cursor' : 'riskOrder' })} />
-      <ToolButton icon="oneClick" text="One-Click" textLevel={1} isActive={isOneClickEnabled} hint={{ title: 'One-Click Trading', description: 'Buy and sell from the chart immediately, without a confirmation ticket.' }} onClick={toggleOneClick} />
+      {(!isWebPreview || isBacktesting) && <ToolButton icon="oneClick" text="One-Click" textLevel={1} isActive={isOneClickEnabled} hint={{ title: 'One-Click Trading', description: 'Buy and sell from the chart immediately, without a confirmation ticket.' }} onClick={toggleOneClick} />}
       <ToolButton text="New Order" isPrimary isDisabled={isDataOnly || isReplaying && !isBacktesting} hint={{ title: 'New Order', shortcut: 'F9', description: dataOnly || (isBacktesting ? 'Place a risk-sized order for the backtest with lines on the chart.' : isReplaying ? `${replayTradingHint}.` : 'Open the order ticket for the active symbol.') }} onClick={() => newOrder()} />
     </ToolGroup>
   );
@@ -276,10 +277,12 @@ export function Toolbar() {
       <span className="toolbar-divider" />
       <ToolGroup label="Chart">
         <ChartTypePicker />
-        <IndicatorsButton chartId={chart?.id} />
-        {!state.isBacktestMode && <ToolButton icon="alert" text="Alert" textLevel={1} hint={{ title: 'Price Alerts', description: 'Get notified when price reaches a level.' }} onClick={() => openDialog({ kind: 'alerts' })} />}
-        {!state.isBacktestMode && <ReplayButton isDisabled={!ui} />}
-        <BacktestButton isDisabled={!ui} />
+        {!isWebPreview && <>
+          <IndicatorsButton chartId={chart?.id} />
+          {!state.isBacktestMode && <ToolButton icon="alert" text="Alert" textLevel={1} hint={{ title: 'Price Alerts', description: 'Get notified when price reaches a level.' }} onClick={() => openDialog({ kind: 'alerts' })} />}
+          {!state.isBacktestMode && <ReplayButton isDisabled={!ui} />}
+          <BacktestButton isDisabled={!ui} />
+        </>}
       </ToolGroup>
       <span className="toolbar-divider" />
       <ToolGroup label="Edit">

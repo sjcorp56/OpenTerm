@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { plannerRiskModes, type RiskOrderOutcome, type RiskOrderRequest } from '../../../shared/automation';
 import { decidePlan, validateDrag, type PlanLines } from '../../../shared/order-plan';
-import { marketOfMode, orderType, type Order, type Position } from '../../../shared/protocol';
+import { marketOfMode, orderType, type Order, type Position, type SymbolSpec } from '../../../shared/protocol';
 import { formatMoney, formatPrice, formatVolume } from '../../lib/format';
 import { replayTradingHint } from '../../lib/replay-session';
 import { canTradeSymbol, dataOnlyHint } from '../../../shared/feeds';
 import { riskPreferences, setRiskPreferences } from '../../lib/risk-preferences';
-import { log, session, signingIn, signInName } from '../../lib/session';
+import { log, session, signingIn, signInName, terminal } from '../../lib/session';
 import { useBacktestMoneyPerUnit } from '../../lib/backtest/runtime';
-import { useVenue } from '../../lib/trading-venue';
+import { useVenue, type VenueQuote } from '../../lib/trading-venue';
 import { moneyAt, useMoneyPerUnit } from '../../lib/valuation';
 import { useStore } from '../../lib/store';
 import { useRiskPreview } from '../../lib/risk-preview';
@@ -20,6 +20,7 @@ import { Segmented, Switch } from '../ui/Controls';
 import { useSurface } from '../ui/Surface';
 import type { MeridianChart } from '@meridian/charts';
 import { LineHandle, priceAtPointer, useLineGeometry, type Edit, type OverlayLine } from './OverlayLines';
+import { QuickTradePanel } from './OneClickPanel';
 
 interface PlannerPanelProps {
   symbol: string;
@@ -81,9 +82,42 @@ interface TradeOverlayProps {
   isReplaying: boolean;
   // The chart takes part in the running backtest, so the overlay trades its simulated account.
   isBacktesting: boolean;
+  showQuickOrder?: boolean;
 }
 
-export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, isBacktesting }: TradeOverlayProps) {
+interface QuickDraft {
+  side: 'buy' | 'sell';
+  volume: number;
+  sl: number;
+  tp: number;
+  moneyPerUnit: number;
+  currency: string;
+  spec: SymbolSpec;
+}
+
+function priceStep(spec: SymbolSpec) {
+  return spec.tickSize && spec.tickSize > 0 ? spec.tickSize : spec.point;
+}
+
+function snapPrice(price: number, step: number, digits: number) {
+  return Number((Math.round(price / step) * step).toFixed(digits));
+}
+
+function quickOrderProblem(draft: QuickDraft, quote: VenueQuote | undefined) {
+  if (!quote || !(quote.bid > 0 && quote.ask >= quote.bid && Number.isFinite(quote.ask))) return 'Waiting for a live quote.';
+  const { side, sl, tp, spec } = draft;
+  const entry = side === 'buy' ? quote.ask : quote.bid;
+  const exit = side === 'buy' ? quote.bid : quote.ask;
+  const step = priceStep(spec);
+  if ([sl, tp].some((price) => !Number.isFinite(price) || Math.abs(price - snapPrice(price, step, spec.digits)) > step * 1e-6)) return 'Use prices on the broker’s tick grid.';
+  return validateDrag({ kind: 'sl', side, price: sl, reference: exit })
+    ?? validateDrag({ kind: 'tp', side, price: tp, reference: entry })
+    ?? (sl === exit || tp === entry ? 'Move SL and TP away from the quote.' : null)
+    ?? ([sl, tp].some((price) => Math.abs(price - exit) + step * 1e-6 < spec.stopsLevel * spec.point)
+      ? 'Move SL or TP farther from the current quote to meet the broker’s minimum distance.' : null);
+}
+
+export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, isBacktesting, showQuickOrder }: TradeOverlayProps) {
   const view = useSurface();
   const venue = useVenue(isBacktesting);
   const tool = useStore(workspace, (state) => state.tool);
@@ -114,6 +148,17 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   const [isBusy, setIsBusy] = useState(false);
   const [isPlacing, setIsPlacing] = useState(false);
   const [edit, setEdit] = useState<Edit | null>(null);
+  const profileId = useStore(session, (state) => state.profileId);
+  const isQuickOrderShown = showQuickOrder && !isReadOnly;
+  const quickContext = useMemo(() => isQuickOrderShown && canTrade && profileId && controller ? { symbol, profileId, controller } : null,
+    [isQuickOrderShown, canTrade, symbol, profileId, controller]);
+  const quickContextRef = useRef(quickContext);
+  quickContextRef.current = quickContext;
+  const [quickReview, setQuickReview] = useState<{ context: NonNullable<typeof quickContext>; draft?: QuickDraft; error?: string; isSending?: boolean; isUnknown?: boolean } | null>(null);
+  const review = quickContext !== null && quickReview?.context === quickContext ? quickReview : null;
+  const quickDraft = review?.draft;
+  const sendingQuickOrder = useRef(false);
+  useEffect(() => { setQuickReview(null); }, [quickContext]);
   // A dragged plan line follows the pointer; the assistant's preview catches up behind it.
   const [planDrag, setPlanDrag] = useState<{ id: string; price: number } | null>(null);
   const drag = useRef<{ line: OverlayLine; pointerId: number } | null>(null);
@@ -127,9 +172,74 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   const point = spec?.point ?? 10 ** -digits;
   const round = (price: number) => {
     const step = spec?.tickSize && spec.tickSize > 0 ? spec.tickSize : point;
-    return Number((Math.round(price / step) * step).toFixed(digits));
+    return snapPrice(price, step, digits);
   };
   const positionMoney = (position: Position) => moneyPerUnit === null ? undefined : (price: number) => moneyAt(position.side, position.priceOpen, position.volume, price, moneyPerUnit);
+  const quickEntry = quickDraft && tick ? (quickDraft.side === 'buy' ? tick.ask : tick.bid) : undefined;
+  const quickMoney = quickDraft && quickEntry !== undefined
+    ? (price: number) => moneyAt(quickDraft.side, quickEntry, quickDraft.volume, price, quickDraft.moneyPerUnit)
+    : undefined;
+  const quickProblem = quickDraft ? quickOrderProblem(quickDraft, tick) : null;
+
+  const updateQuickLevel = (kind: 'sl' | 'tp', price: number) => {
+    setQuickReview((current) => current?.draft && current.context === quickContext && !current.isSending && !current.isUnknown
+      ? { ...current, draft: { ...current.draft, [kind]: price }, error: undefined } : current);
+  };
+
+  const prepareQuickOrder = async (side: 'buy' | 'sell', volume: number) => {
+    if (!quickContext || !profileId || !controller) return;
+    setQuickReview(null);
+    try {
+      const [details, valuation] = await Promise.all([
+        terminal.request('symbols.info', { symbol }),
+        terminal.request('symbols.valuation', { symbol }),
+      ]);
+      if (quickContextRef.current !== quickContext) return;
+      const quote = session.get().ticks[symbol];
+      if (!quote || !(quote.bid > 0 && quote.ask >= quote.bid && Number.isFinite(quote.ask))) throw new Error('Waiting for a live quote.');
+      if (!(valuation.moneyPerUnit > 0) || !Number.isFinite(valuation.moneyPerUnit) || !valuation.accountCurrency) throw new Error('The broker did not provide a monetary estimate.');
+      const step = priceStep(details);
+      if (!(step > 0) || !Number.isFinite(step)) throw new Error('Broker price increments are unavailable.');
+      if (!(volume >= details.volumeMin && volume <= details.volumeMax && details.volumeStep > 0)
+        || Math.abs(volume / details.volumeStep - Math.round(volume / details.volumeStep)) > 1e-7) {
+        throw new Error(`Use ${details.volumeMin}–${details.volumeMax} lots in steps of ${details.volumeStep}.`);
+      }
+      const entry = side === 'buy' ? quote.ask : quote.bid;
+      const y = controller.priceToY(entry);
+      const neighbour = y === null ? null : controller.yToPrice(y + controller.plotBox().height * 0.12);
+      const distance = Math.max(neighbour !== null && Number.isFinite(neighbour) ? Math.min(entry / 2, Math.abs(entry - neighbour)) : 0, quote.ask - quote.bid + details.stopsLevel * details.point + step * 2);
+      const direction = side === 'buy' ? 1 : -1;
+      setQuickReview({ context: quickContext, draft: {
+        side, volume, sl: snapPrice(entry - direction * distance, step, details.digits), tp: snapPrice(entry + direction * distance, step, details.digits),
+        moneyPerUnit: valuation.moneyPerUnit, currency: valuation.accountCurrency, spec: details,
+      } });
+    } catch (error) {
+      if (quickContextRef.current === quickContext) setQuickReview({ context: quickContext, error: error instanceof Error ? error.message : String(error) });
+    }
+  };
+
+  const confirmQuickOrder = async () => {
+    if (!review || !quickDraft || sendingQuickOrder.current || review.isUnknown) return;
+    const state = session.get();
+    const problem = state.profileId !== review.context.profileId || state.link.state !== 'open'
+      ? 'The account connection changed. Cancel and start a new preview.'
+      : quickOrderProblem(quickDraft, state.ticks[symbol]);
+    if (problem) {
+      setQuickReview({ ...review, error: problem });
+      return;
+    }
+    sendingQuickOrder.current = true;
+    setQuickReview({ ...review, isSending: true, error: undefined });
+    const { side, volume, sl, tp } = quickDraft;
+    try {
+      const result = await venue.sendOrder({ action: 'deal', symbol, type: side, volume, sl, tp });
+      if (!result.isSuccess) throw new Error(result.comment);
+      if (quickContextRef.current === review.context) setQuickReview(null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (quickContextRef.current === review.context) setQuickReview({ ...review, error: message, isUnknown: /unknown/i.test(message) });
+    } finally { sendingQuickOrder.current = false; }
+  };
 
   const decision = plan.entry !== undefined ? decidePlan(plan as PlanLines, tick, isMarketForced, (spec?.stopsLevel ?? 0) * point) : null;
   const hasPlan = plan.entry !== undefined;
@@ -156,6 +266,11 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   const { preview, problem: previewError, setProblem: setPreviewError } = useRiskPreview(request, decision?.isMarket ? Math.round((tick?.bid ?? 0) / point / 5) : undefined, venue.previewRisk);
 
   const lines: OverlayLine[] = [];
+  if (quickDraft && quickEntry !== undefined) {
+    lines.push({ id: 'quick-entry', role: 'entry', price: quickEntry, label: `${quickDraft.side.toUpperCase()} ${formatVolume(quickDraft.volume)}`, isDraggable: false });
+    lines.push({ id: 'quick-sl', role: 'stop', price: quickDraft.sl, label: 'SL', moneyAt: quickMoney, isDraggable: !review?.isSending && !review?.isUnknown, onMove: (price) => updateQuickLevel('sl', price) });
+    lines.push({ id: 'quick-tp', role: 'target', price: quickDraft.tp, label: 'TP', moneyAt: quickMoney, isDraggable: !review?.isSending && !review?.isUnknown, onMove: (price) => updateQuickLevel('tp', price) });
+  }
   if (hasPlan) {
     const typeLabel = decision?.type ? orderType(decision.type)!.label : 'Entry';
     lines.push({ id: 'plan-entry', role: 'entry', price: decision?.isMarket ? decision.entry : plan.entry!, label: preview ? `${typeLabel} ${formatVolume(preview.lots)}` : typeLabel, isDraggable: !decision?.isMarket, onMove: (price) => setPlan((current) => ({ ...current, entry: price })) });
@@ -303,7 +418,10 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   const labelOffsets = spreadLabels(shown.flatMap((line) => isOnScreen(geometry.ys[line.id]) ? [{ id: line.id, y: geometry.ys[line.id]!, lane: line.isPlan ? 'plan' : 'trades' }] : []), 18, geometry.height);
 
 
-  const priceAt = (clientY: number, element: HTMLElement) => priceAtPointer(controller, clientY, element, round);
+  const priceAt = (clientY: number, element: HTMLElement) => {
+    const draftSpec = drag.current?.line.id.startsWith('quick-') ? quickDraft?.spec : undefined;
+    return priceAtPointer(controller, clientY, element, draftSpec ? (price) => snapPrice(price, priceStep(draftSpec), draftSpec.digits) : round);
+  };
 
   const startDrag = (line: OverlayLine, event: ReactPointerEvent) => {
     if (event.button !== 0) return;
@@ -398,11 +516,25 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
         if (!isOnScreen(raw) && !isDragged) return null;
         const y = Math.min(geometry.height, Math.max(0, raw ?? 0));
         const focus = !focused ? undefined : line.group === focused ? 'focused' : 'dimmed';
-        return <LineHandle key={line.id} line={line} y={y} left={line.isPlan ? planLeft : 0} width={geometry.width} labelOffset={labelOffsets.get(line.id) ?? 0} focus={focus} digits={digits} currency={currency} edit={edit?.id === line.id && !drag.current ? edit : undefined} onStartDrag={startDrag} onApply={() => { const current = edit!; setEdit(null); void current.apply(current.price); }} onDiscard={() => setEdit(null)} />;
+        return <LineHandle key={line.id} line={line} y={y} left={line.isPlan ? planLeft : 0} width={geometry.width} labelOffset={labelOffsets.get(line.id) ?? 0} focus={focus} digits={digits} currency={line.id.startsWith('quick-') ? quickDraft?.currency ?? currency : currency} edit={edit?.id === line.id && !drag.current ? edit : undefined} onStartDrag={startDrag} onApply={() => { const current = edit!; setEdit(null); void current.apply(current.price); }} onDiscard={() => setEdit(null)} />;
       })}
       {tool === 'riskOrder' && (isDataOnly || isReplaying) && <span className="overlay-prompt" role="status">{isDataOnly ? dataOnlyHint(symbol) : replayTradingHint}</span>}
       {hasPlan && plan.stop !== undefined && (
         <PlannerPanel symbol={symbol} lines={plan as PlanLines} digits={digits} error={panelError} title={title} preview={preview} currency={currency} balance={venue.account?.balance ?? 0} isBusy={isBusy} isMarketForced={isMarketForced} onMarket={setIsMarketForced} onPlace={() => void submit()} onCancel={() => { setPlan({}); setIsMarketForced(false); if (workspace.get().tool === 'riskOrder') workspace.set({ tool: 'cursor' }); }} />
+      )}
+      {isQuickOrderShown && geometry.width > 0 && (
+        <section className="planner-panel quick-order-panel" aria-label="Quick order" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()}>
+          <fieldset disabled={!!quickDraft} aria-label="Order side and volume">
+            <QuickTradePanel bid={tick?.bid} ask={tick?.ask} digits={digits} volumeMin={spec?.volumeMin || 0.01} volumeMax={spec?.volumeMax || 100} volumeStep={spec?.volumeStep || 0.01} canTrade={!!quickContext} onTrade={prepareQuickOrder} />
+          </fieldset>
+          {quickDraft && (
+            <div className="planner-actions">
+              <button type="button" disabled={review?.isSending} onClick={() => setQuickReview(null)}>Cancel</button>
+              <button type="button" className="is-primary" disabled={!!quickProblem || review?.isSending || review?.isUnknown} onClick={() => void confirmQuickOrder()}>{review?.isSending ? 'Sending…' : 'Confirm'}</button>
+            </div>
+          )}
+          {(review?.error || quickDraft && quickProblem) && <p className="planner-hint is-loss" role="alert">{review?.error ?? quickProblem}</p>}
+        </section>
       )}
     </div>
   );

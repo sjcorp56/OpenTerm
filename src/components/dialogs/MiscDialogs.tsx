@@ -112,6 +112,7 @@ export function ConnectionDialog() {
 }
 
 export function LoginDialog({ profileId }: { profileId?: string }) {
+  const isWebPreview = import.meta.env.VITE_OPENTERM_WEB_PREVIEW === '1';
   const profile = useStore(session, (state) => state.accounts.find((item) => item.id === profileId));
   const signIn = useStore(session, (state) => state.signIn);
   const [otp, setOtp] = useState('');
@@ -160,10 +161,10 @@ export function LoginDialog({ profileId }: { profileId?: string }) {
         <label className="field">
           <span>Platform</span>
           <select value={platform} disabled={isBusy || !!profile} onChange={(event) => setPlatform(event.target.value as Platform)}>
-            {platforms.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+            {platforms.filter((item) => !isWebPreview || item.key === 'mt5').map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
           </select>
         </label>
-      {isExchangePlatform(platform) ? <ExchangeLoginForm key={platform} platform={platform} profile={profile} /> : <form
+      {isWebPreview && isExchangePlatform(platform) ? <p role="alert">Exchange login is not available in the browser preview.</p> : isExchangePlatform(platform) ? <ExchangeLoginForm key={platform} platform={platform} profile={profile} /> : <form
         className="order-form"
         onSubmit={(event) => {
           event.preventDefault();
@@ -179,6 +180,7 @@ export function LoginDialog({ profileId }: { profileId?: string }) {
           <span>Password</span>
           <input type="password" disabled={isBusy} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
         </label>
+        {isWebPreview && <p className="is-muted">Your password passes through this browser to the local backend. Only verified or previously saved broker addresses are supported.</p>}
         <label className="field">
           <span>One-time code</span>
           <input disabled={isBusy} value={otp} onChange={(event) => setOtp(event.target.value)} autoComplete="one-time-code" placeholder="Only if your account requires it" />

@@ -15,6 +15,7 @@ import { canTradeSymbol, dataOnlyHint, feedSymbol, isBrokerSymbol } from '../../
 import { isSecondsTimeframe, timeframeSeconds, toChartTimeframe } from '../../lib/mt5-timeframes';
 import { log, requireSymbols, session, signingIn } from '../../lib/session';
 import { useStore } from '../../lib/store';
+import { isWebPreview } from '../../lib/web-preview';
 import { drawingTemplateStore } from '../../lib/drawing-templates';
 import { drawingsForSymbol, setSymbolDrawings, symbolDrawings } from '../../lib/symbol-drawings';
 import { themeCssVariables } from '@meridian/charts/themes';
@@ -361,10 +362,10 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       onMouseDown={() => focusChart(chart.id)}
     >
       <div className="chart-canvas" ref={container} data-tool={tool} />
-      {(isTradeOverlayShown || isBacktesting) && <TradeOverlay chart={instance} symbol={chart.symbol} digits={digits} isReplaying={isReplaying} isBacktesting={isBacktesting} />}
-      {isOneClickEnabled && canTradeSymbol(chart.symbol) && (!isReplaying || isBacktesting) && <OneClickPanel symbol={chart.symbol} digits={digits} isBacktesting={isBacktesting} />}
-      {isOneClickEnabled && canTradeSymbol(chart.symbol) && isReplaying && !isBacktesting && <div className="one-click-off" role="status">{replayTradingHint}</div>}
-      {isOneClickEnabled && !canTradeSymbol(chart.symbol) && <div className="one-click-off" role="status">{dataOnlyHint(chart.symbol)}</div>}
+      {(isTradeOverlayShown || isBacktesting) && <TradeOverlay chart={instance} symbol={chart.symbol} digits={digits} isReplaying={isReplaying} isBacktesting={isBacktesting} showQuickOrder={isWebPreview && isActive && !isLite && !isBacktesting && !isReplaying && canTradeSymbol(chart.symbol)} />}
+      {isOneClickEnabled && (!isWebPreview || isBacktesting) && canTradeSymbol(chart.symbol) && (!isReplaying || isBacktesting) && <OneClickPanel symbol={chart.symbol} digits={digits} isBacktesting={isBacktesting} />}
+      {!isWebPreview && isOneClickEnabled && canTradeSymbol(chart.symbol) && isReplaying && !isBacktesting && <div className="one-click-off" role="status">{replayTradingHint}</div>}
+      {!isWebPreview && isOneClickEnabled && !canTradeSymbol(chart.symbol) && <div className="one-click-off" role="status">{dataOnlyHint(chart.symbol)}</div>}
       {isBroker && signIn && <div className="chart-status"><SigningIn signIn={signIn} /></div>}
       {isBroker && !signIn && !isLinked && <div className="chart-status">Waiting for connection</div>}
       {!isBroker && isSecondsTimeframe(chart.timeframe) && <div className="chart-status">Hyperliquid charts start at one minute.</div>}

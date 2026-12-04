@@ -3,7 +3,7 @@ import { PriceScale, type ScaleMode } from './core/price-scale';
 import { TimeScale } from './core/time-scale';
 import { timeTicks } from './core/time-ticks';
 import { barEnd, mergeDetail, nextReplayTime as replayTimeAfter, replayOpening, revealReplay } from './core/replay';
-import { isTimeframe, timeframeMs, timeUnits } from './core/timeframes';
+import { countdownToBarClose, isTimeframe, timeframeMs } from './core/timeframes';
 import { drawingToolInfo } from './drawings/catalogue';
 import { rebaseDrawings } from './drawings/history';
 import { applyDrawingFields, drawingFields, isShownOn, lookOf, templateOf, visibilityForInterval, withTemplate, type IntervalChoice } from './drawings/settings';
@@ -563,7 +563,7 @@ export class MeridianChart {
     this.resizeObserver = new this.view.ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.root);
     this.observeCanvas();
-    this.countdownTimer = setInterval(() => { if (this.barList.length && this.interval < timeUnits.DAY) this.invalidate(); }, 1000);
+    this.countdownTimer = setInterval(() => { if (this.barList.length && this.chartSettings.isCountdownShown && !this.replay) this.invalidate(); }, 1000);
     this.resize();
     this.readyPromise = this.load();
   }
@@ -3200,6 +3200,8 @@ export class MeridianChart {
         widest = Math.max(widest, ctx.measureText(text).width);
       }
     }
+    const countdown = this.countdown();
+    if (countdown) widest = Math.max(widest, ctx.measureText(countdown).width);
     return Math.ceil(widest + 18);
   }
 
@@ -3721,6 +3723,15 @@ export class MeridianChart {
     return this.displayBars[this.displayBars.length - 1];
   }
 
+  private countdown(): string | undefined {
+    const bar = this.lastBar();
+    if (!bar || !this.chartSettings.isCountdownShown || this.replay) return undefined;
+    const utc = Date.now();
+    const now = this.provider.chartTime?.(this.symbol, utc) ?? utc;
+    const remaining = countdownToBarClose(bar.time, this.timeframe, now);
+    return remaining === null ? undefined : formatCountdown(remaining);
+  }
+
   private paintLastPrice(pane: Pane): void {
     const bar = this.lastBar();
     if (!bar) return;
@@ -3755,12 +3766,13 @@ export class MeridianChart {
       }
     }
     const bar = this.lastBar();
-    if (!bar || !settings.isLastPriceLabelShown) return;
+    if (!bar) return;
+    const countdown = this.countdown();
+    if (!settings.isLastPriceLabelShown && !countdown) return;
     const colors = this.colors();
     const color = bar.close >= bar.open ? colors.up : colors.down;
     const close = this.barList[this.barList.length - 1].close;
-    const remaining = settings.isCountdownShown && !this.replay && this.interval < timeUnits.DAY ? bar.time + this.interval - Date.now() : -1;
-    this.axisTag(pane, close, this.axisText(pane, close), color, remaining > 0 && remaining <= this.interval ? formatCountdown(remaining) : undefined);
+    this.axisTag(pane, close, settings.isLastPriceLabelShown ? this.axisText(pane, close) : countdown!, color, settings.isLastPriceLabelShown ? countdown : undefined);
   }
 
   private axisTag(pane: Pane, price: number, text: string, color: string, subtitle?: string): void {
@@ -3776,7 +3788,7 @@ export class MeridianChart {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, this.plotWidth + 8, top + line / 2);
-    if (subtitle) ctx.fillText(subtitle, this.plotWidth + 8, top + line + 5);
+    if (subtitle) ctx.fillText(subtitle, this.plotWidth + 8, top + line + (line - 4) / 2);
   }
 
   private paintDrawings(): void {

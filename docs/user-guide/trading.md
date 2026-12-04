@@ -70,7 +70,8 @@ bar in place (hold Ctrl to zoom around the pointer), down to two bars across the
 axis to rescale it (double-click it to return to automatic scaling), drag the time axis to change the
 bar spacing (left spreads the bars, right squeezes them), and drag the boundary between panes to resize
 them. Type a letter on a chart to search for a symbol to show on it. The last price with the bar countdown, the ask line and each study's
-latest value sit on the price axis.
+latest value sit on the price axis. The countdown also appears when the last-price label is off; it
+is hidden when the latest bar has ended or during replay.
 
 Right-click the price axis to choose a regular, percent, indexed (to 100) or logarithmic scale, to
 invert it, or to turn automatic scaling back on. Right-click the chart for a short menu, as in TradingView:

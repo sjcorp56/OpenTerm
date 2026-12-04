@@ -40,6 +40,7 @@ const clockTime = (time: number) => new Date(time).toLocaleTimeString([], { hour
 export const isExitRequest = (request: TradeRequest) => request.action === 'remove' || request.action === 'closeBy' || request.action === 'deal' && !!request.position;
 
 export class TradeManager extends EventEmitter {
+  private isAutomaticActionsEnabled = true;
   private rules: PositionRule[] = [];
   private guards: AccountGuard[] = [];
   private guardStates = new Map<string, GuardState>();
@@ -60,7 +61,8 @@ export class TradeManager extends EventEmitter {
     super();
   }
 
-  async init(): Promise<void> {
+  async init(options: { isAutomaticActionsEnabled?: boolean } = {}): Promise<void> {
+    this.isAutomaticActionsEnabled = options.isAutomaticActionsEnabled ?? true;
     const state = await this.store.load();
     this.rules = state.rules;
     this.guards = state.guards.map(parseGuard);
@@ -173,6 +175,7 @@ export class TradeManager extends EventEmitter {
   private async onTrade(accountId: string, snapshot: TradeSnapshot): Promise<void> {
     this.snapshots.set(accountId, snapshot);
     this.checkGuard(accountId, snapshot);
+    if (!this.isAutomaticActionsEnabled) return;
     const open = new Set(snapshot.positions.map((position) => position.ticket));
     const pendingTickets = new Set(snapshot.orders.map((order) => order.ticket));
     const expiry = this.now() - PENDING_RULE_DAYS * 86_400_000;
@@ -292,6 +295,10 @@ export class TradeManager extends EventEmitter {
     this.journal(`Equity guard tripped on ${loginOf(accountId)}: ${reason}. New trades are blocked.`);
     this.emit('tripped', accountId, reason);
     this.persist();
+    if (guard.action === 'closeAll' && !this.isAutomaticActionsEnabled) {
+      this.journal('Automatic guard closing is paused in the browser preview. Close positions manually.');
+      return;
+    }
     if (guard.action === 'closeAll' && !this.closingAll.has(accountId)) {
       this.closingAll.add(accountId);
       void Promise.all([this.bulk({ accountId, kind: 'closeAll' }), this.bulk({ accountId, kind: 'deletePending' })])
