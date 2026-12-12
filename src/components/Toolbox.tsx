@@ -14,11 +14,13 @@ import { runBulkTrades } from '../lib/automation';
 import { SigningIn } from './ui/SigningIn';
 import { Splitter } from './ui/Splitter';
 import { hoverTrade, leaveTrade, orderGroup, positionGroup, togglePinnedTrade, tradeFocus } from '../lib/trade-focus';
+import { CLOSE_ALL_LABEL, CLOSE_SYMBOL_LABEL, closeAllBrowserPositions } from '../lib/close-all-browser';
+import { isWebPreview } from '../lib/web-preview';
 
-async function runBulk(kind: BulkKind, ticket?: number, symbol?: string): Promise<void> {
+async function runBulk(kind: BulkKind, ticket?: number, symbol?: string, accountId?: string): Promise<void> {
   const label = `${bulkKinds.find((candidate) => candidate.key === kind)?.label ?? kind}${ticket ? ` #${ticket}` : ''}${symbol ? ` ${symbol}` : ''}`;
   try {
-    const outcomes = await runBulkTrades(label, { kind, ticket, symbol });
+    const outcomes = await runBulkTrades(label, { kind, ticket, symbol, accountId });
     const failed = outcomes.filter((outcome) => !outcome.result.isSuccess);
     if (failed.length) log(`${kind}: ${failed.length} of ${outcomes.length} failed: ${failed[0].result.comment}`, 'Trades');
   } catch (error) {
@@ -159,7 +161,29 @@ function TradeTab() {
   const positions = useStore(session, (state) => state.positions);
   const orders = useStore(session, (state) => state.orders);
   const account = useStore(session, (state) => state.account);
+  const profileId = useStore(session, (state) => state.profileId);
+  const isClosingAll = useStore(session, (state) => state.pendingTrades.some((trade) => trade.label === CLOSE_ALL_LABEL));
+  const hasPendingPositionTrade = useStore(session, (state) => state.pendingTrades.some((trade) => trade.position !== undefined || trade.label.startsWith(CLOSE_SYMBOL_LABEL)));
+  const isCloseAllDisabled = !positions.length || !account || !profileId || isClosingAll || hasPendingPositionTrade;
   const total = positions.reduce((sum, position) => sum + position.profit + position.swap, 0);
+
+  const closeAll = () => {
+    if (isCloseAllDisabled || !account || !profileId) return;
+    const current = session.get();
+    if (current.profileId !== profileId || current.account?.login !== account.login || current.account?.server !== account.server) {
+      log('Close all positions cancelled: the active account changed.', 'Trades');
+      return;
+    }
+    if (!current.positions.length || current.pendingTrades.some((trade) => trade.label === CLOSE_ALL_LABEL || trade.label.startsWith(CLOSE_SYMBOL_LABEL) || trade.position !== undefined)) {
+      log('Close all positions cancelled: positions changed or another position request is pending.', 'Trades');
+      return;
+    }
+    if (isWebPreview) {
+      void closeAllBrowserPositions(profileId).catch((error: Error) => log(`closeAll: ${error.message}`, 'Trades'));
+    } else {
+      void runBulk('closeAll', undefined, undefined, profileId);
+    }
+  };
 
   const positionMenu = (event: React.MouseEvent, position: Position) => {
     openContextMenu(event, [
@@ -170,7 +194,7 @@ function TradeTab() {
       { label: 'Manage (trailing, break-even, partials)...', action: () => openDialog({ kind: 'manage', ticket: position.ticket }) },
       { label: 'Reverse Position', action: () => { if (window.confirm(`Close #${position.ticket} and open ${position.volume} ${position.symbol} the other way?`)) void runBulk('reverse', position.ticket); } },
       { label: '', isSeparator: true },
-      { label: 'Close All Positions', isDisabled: positions.length === 0, action: () => { if (window.confirm('Close every open position?')) void runBulk('closeAll'); } },
+      { label: 'Close All Positions', isDisabled: isCloseAllDisabled, action: closeAll },
       { label: 'Close Profitable', isDisabled: positions.length === 0, action: () => void runBulk('closeProfitable') },
       { label: 'Close Losing', isDisabled: positions.length === 0, action: () => { if (window.confirm('Close every losing position?')) void runBulk('closeLosing'); } },
       { label: `Close All ${position.symbol}`, action: () => void runBulk('closeSymbol', undefined, position.symbol) },
@@ -188,7 +212,7 @@ function TradeTab() {
   const areaMenu = (event: React.MouseEvent) => openContextMenu(event, [
     { label: 'New Order', shortcut: 'F9', action: () => openDialog({ kind: 'order', symbol: positions[0]?.symbol ?? defaultSymbol() }) },
     { label: '', isSeparator: true },
-    { label: 'Close All Positions', isDisabled: positions.length === 0, action: () => { if (window.confirm('Close every open position?')) void runBulk('closeAll'); } },
+    { label: 'Close All Positions', isDisabled: isCloseAllDisabled, action: closeAll },
     { label: 'Close Profitable', isDisabled: positions.length === 0, action: () => void runBulk('closeProfitable') },
     { label: 'Close Losing', isDisabled: positions.length === 0, action: () => { if (window.confirm('Close every losing position?')) void runBulk('closeLosing'); } },
     { label: 'Delete All Pending Orders', isDisabled: orders.length === 0, action: () => { if (window.confirm('Delete every pending order?')) void runBulk('deletePending'); } },
@@ -196,42 +220,44 @@ function TradeTab() {
   ]);
 
   return (
-    <div className="scroll" onContextMenu={areaMenu}>
-      <table className="grid trades">
-        <thead>
-          <tr>
-            <th>Symbol</th>
-            <th className="num">Ticket</th>
-            <th>Time</th>
-            <th>Type</th>
-            <th className="num">Volume</th>
-            <th className="num">Price</th>
-            <th className="num">S / L</th>
-            <th className="num">T / P</th>
-            <th className="num">Price</th>
-            <th className="num">Swap</th>
-            <th className="num">Profit</th>
-            <th>Comment</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {positions.map((position) => (
-            <PositionRow key={position.ticket} position={position} onMenu={(event) => positionMenu(event, position)} />
-          ))}
-          <tr className="summary-row">
-            <td colSpan={10}>
-              <AccountSummary account={account} />
-            </td>
-            <td className={`num ${profitClass(total)}`}>{formatMoney(total)}</td>
-            <td colSpan={2} />
-          </tr>
-          {orders.map((order) => (
-            <OrderRow key={order.ticket} order={order} onMenu={(event) => orderMenu(event, order)} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <div className="scroll" onContextMenu={areaMenu}>
+        <table className="grid trades">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th className="num">Ticket</th>
+              <th>Time</th>
+              <th>Type</th>
+              <th className="num">Volume</th>
+              <th className="num">Price</th>
+              <th className="num">S / L</th>
+              <th className="num">T / P</th>
+              <th className="num">Price</th>
+              <th className="num">Swap</th>
+              <th className="num">Profit</th>
+              <th>Comment</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {positions.map((position) => (
+              <PositionRow key={position.ticket} position={position} onMenu={(event) => positionMenu(event, position)} />
+            ))}
+            <tr className="summary-row">
+              <td colSpan={10}>
+                <AccountSummary account={account} />
+              </td>
+              <td className={`num ${profitClass(total)}`}>{formatMoney(total)}</td>
+              <td colSpan={2} />
+            </tr>
+            {orders.map((order) => (
+              <OrderRow key={order.ticket} order={order} onMenu={(event) => orderMenu(event, order)} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 

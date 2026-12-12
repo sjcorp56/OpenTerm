@@ -40,6 +40,14 @@ sit on the right.
 
 ## Charts
 
+The chart toolbar sits beside the File and other menus at the top. If it does not fit, scroll it
+horizontally to reach the remaining controls.
+
+In browser preview, choose Buy or Sell and a volume in the bottom-center order panel. TP and SL
+handles appear on the price line: drag either to add an optional level, or remove a level with its
+**×**. Choose **Confirm** to send a market order, with or without these levels, or **Cancel** to
+discard it.
+
 ### Timeframes and chart types
 
 All 21 MetaTrader 5 timeframes are available from the toolbar's timeframe menu and the chart's
@@ -366,6 +374,10 @@ equity and floating profit.
 - **Right-click** a position to close it, close it by an opposite position, modify it, manage it or
   reverse it. Bulk actions such as **Close All Positions** and **Close Losing** are also there.
 - **Click the ×** at the end of a row to close a position immediately.
+- The **×** beside the live P/L closes only the active chart's symbol on the current account
+  immediately, without confirmation. It does not delete pending orders. The P/L totals all live open-position profit
+  and swap in the account currency. In browser preview, positions close one at a time and the
+  operation stops on the first failure. Check the status bar and Journal for failures or unknown outcomes.
 
 ### The position dialog
 
@@ -389,9 +401,9 @@ Open positions and orders are drawn on the chart:
 
 | Line | Shows |
 |---|---|
-| Entry (grey) | Side, volume and live floating profit, with a **×** to close the position |
-| Stop loss (red) | The loss if the stop is hit |
-| Take profit (green) | The profit if the target is hit |
+| Entry (blue for buy, red for sell) | Volume and live floating profit, with a **×** to close the position |
+| Stop loss (orange) | The estimated profit or loss if the stop is hit |
+| Take profit (teal) | The estimated profit or loss if the target is hit |
 | Pending order (orange) | Order type and volume |
 
 - **Move a stop loss or take profit:** drag its line. The value updates as you drag, and the change is
@@ -401,11 +413,14 @@ Open positions and orders are drawn on the chart:
   **Cancel** to discard it.
 - **Add a missing stop or target:** a position without a stop loss or take profit shows **SL** or
   **TP** tabs on its entry line. Drag a tab up or down and release to set the level.
+- **Remove a stop or target:** click the **×** on that level of an open position. The other level
+  stays in place. Confirmation is required unless one-click trading is on; backtests do not ask.
+  On Binance and Bybit, removing a level can cancel multiple protection orders of that kind.
 - **Close from the chart:** click the **×** on the entry line. OpenTerm5 asks for confirmation unless
   one-click trading is on.
 - **Focus one trade:** with several trades on a chart, point at a trade's label on the chart, or at
   its row in **Toolbox → Trade**, to see which stop and target belong to it. Its entry, stop loss and
-  take profit stay bright with its ticket number, a red band runs from the entry to the stop and a
+  take profit stay bright; hover a label for its ticket number and price. A red band runs from the entry to the stop and a
   green band to the target, and every other line fades. Click the label or the row to keep the
   focus; click it again, click elsewhere or press Escape to clear it. Dragging a line focuses its
   trade too.

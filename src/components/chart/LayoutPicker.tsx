@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { layoutGroups, layoutSyncs } from '../../lib/chart-layouts';
 import { hasSync } from '../../lib/chart-tabs';
 import { useStore } from '../../lib/store';
@@ -58,7 +59,7 @@ export function LayoutPicker({ tabId }: LayoutPickerProps) {
       >
         <LayoutIcon layout={tab?.layout ?? 's'} />
       </button>
-      {isOpen && tab && box && (
+      {isOpen && tab && box && createPortal(
         <div className="layout-picker" role="dialog" aria-label="Layout setup" style={{ left: box.left, top: box.bottom + 4 }} onMouseDown={(event) => event.stopPropagation()}>
           <div className="layout-picker-grid">
             {layoutGroups().map((group) => (
@@ -85,7 +86,8 @@ export function LayoutPicker({ tabId }: LayoutPickerProps) {
             <h3>Sync in layout</h3>
             {layoutSyncs.map((sync) => <Switch key={sync.key} label={sync.label} hint={sync.description} isOn={hasSync(tab, sync.key)} onChange={() => toggleLayoutSync(tab.id, sync.key)} />)}
           </div>
-        </div>
+        </div>,
+        view.document.body,
       )}
     </>
   );

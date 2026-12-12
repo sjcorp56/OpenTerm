@@ -1,4 +1,5 @@
 import { PureComponent, createRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { AccountSignIn } from '../../shared/protocol';
 import { searchSymbols, symbolCategories, symbolCategory, type SearchableSymbol } from '../lib/symbol-search';
 import { SymbolName } from './SymbolName';
@@ -123,7 +124,7 @@ export class SymbolSearch extends PureComponent<SymbolSearchProps, SymbolSearchS
           onKeyDown={this.onKeyDown}
           onBlur={this.close}
         />
-        {isOpen && (
+        {isOpen && this.input.current && createPortal(
           <div
             className={`symbol-search${place.isAbove ? ' is-above' : ''}`}
             style={{ left: place.left, top: place.top, width: place.width }}
@@ -164,7 +165,8 @@ export class SymbolSearch extends PureComponent<SymbolSearchProps, SymbolSearchS
             <p className="symbol-search-footer">
               {results.length === RESULT_LIMIT ? `First ${RESULT_LIMIT} matches. Keep typing to narrow. ` : ''}↑ ↓ choose · Enter add · Esc close
             </p>
-          </div>
+          </div>,
+          this.input.current.ownerDocument.body,
         )}
       </>
     );

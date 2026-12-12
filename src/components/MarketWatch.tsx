@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountSignIn, SymbolSpec } from '../../shared/protocol';
+import { isBlockedOpeningSymbol } from '../../shared/trading-restrictions';
 import { newOrder, showSymbol, toggleDepth, togglePanel } from '../lib/commands';
 import { formatClock, formatPrice } from '../lib/format';
 import { session, signingIn, signInName } from '../lib/session';
@@ -299,11 +300,11 @@ export function MarketWatch() {
   const search = useRef<SymbolSearch>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const time = useStore(session, (state) => Math.max(0, ...Object.values(state.ticks).map((tick) => tick.time)));
-  const symbolCount = useMemo(() => Object.keys(all).length, [all]);
+  const symbolCount = useMemo(() => Object.keys(all).filter((name) => !isBlockedOpeningSymbol(name)).length, [all]);
   const rows = rowsOf(list, all);
-  const specs = watchedSpecs(list, all);
+  const specs = useMemo(() => watchedSpecs(list, all).filter((spec) => !isBlockedOpeningSymbol(spec.name)), [list, all]);
   const watched = useMemo(() => new Set(specs.map((spec) => spec.name)), [specs]);
-  const isOffline = symbolCount === 0;
+  const isOffline = Object.keys(all).length === 0;
   const symbolRows = rows.filter((row): row is Extract<WatchRow, { kind: 'symbol' }> => row.kind === 'symbol');
   const keyOf = (row: Extract<WatchRow, { kind: 'symbol' }>) => row.symbol ?? row.name;
 

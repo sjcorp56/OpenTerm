@@ -18,6 +18,7 @@ export interface OverlayLine {
   group?: string;
   tag?: string;
   isPlan?: boolean;
+  compactSide?: 'buy' | 'sell';
   moneyAt?: (price: number) => number;
   ghosts?: { kind: 'sl' | 'tp'; line: OverlayLine }[];
   onClose?: () => void;
@@ -57,9 +58,12 @@ interface LineHandleProps {
 export function LineHandle({ line, y, left, width, labelOffset, focus, edit, digits, currency, onStartDrag, onApply, onDiscard }: LineHandleProps) {
   const money = line.moneyAt?.(line.price);
   const group = line.group;
+  const ghosts = line.ghosts?.map((ghost) => (
+    <button key={ghost.kind} type="button" className={`overlay-ghost is-${ghost.kind}`} title={`Drag ${ghost.kind === 'tp' ? 'up or down' : 'away'} to set the ${ghost.kind === 'tp' ? 'take profit' : 'stop loss'}`} onPointerDown={(event) => onStartDrag(ghost.line, event)}>{ghost.kind.toUpperCase()}</button>
+  ));
   return (
     <div
-      className={`overlay-line is-${line.role}${line.isPlan ? ' is-plan' : ''}${line.isDraggable ? ' is-draggable' : ''}${edit ? ' is-edited' : ''}${group ? ' has-group' : ''}${focus ? ` is-${focus}` : ''}`}
+      className={`overlay-line is-${line.role}${line.compactSide ? ` is-compact is-${line.compactSide}` : ''}${line.isPlan ? ' is-plan' : ''}${line.isDraggable ? ' is-draggable' : ''}${edit ? ' is-edited' : ''}${group ? ' has-group' : ''}${focus ? ` is-${focus}` : ''}`}
       style={{ top: y - HANDLE, left, width: width - left }}
       onPointerDown={line.isDraggable ? (event) => onStartDrag(line, event) : undefined}
       onPointerEnter={group ? () => hoverTrade(group) : undefined}
@@ -67,19 +71,27 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
       // Draggable lines pin their trade when the drag starts; the rest pin on a click.
       onClick={group && !line.isDraggable ? (event) => { if (!(event.target as Element).closest('button')) togglePinnedTrade(group); } : undefined}
       role={line.isDraggable ? 'slider' : undefined}
-      aria-label={line.label}
+      aria-label={line.compactSide ? line.title : line.label}
       aria-valuenow={line.price}
-      title={line.title}
+      title={line.compactSide ? `${line.title ?? line.label} · ${formatPrice(line.price, digits)}` : line.title}
     >
       <span className="overlay-rule" />
       <span className="overlay-label" style={labelOffset ? { transform: `translateY(${labelOffset}px)` } : undefined}>
-        <span>{line.label}</span>
-        {focus === 'focused' && line.tag && <span className="overlay-tag">{line.tag}</span>}
-        {money !== undefined && Number.isFinite(money) && <b className={money > 0 ? 'is-up' : money < 0 ? 'is-down' : ''}>{money > 0 ? '+' : ''}{formatMoney(money)} {currency}</b>}
-        <span className="overlay-price">{formatPrice(line.price, digits)}</span>
-        {line.ghosts?.map((ghost) => (
-          <button key={ghost.kind} type="button" className={`overlay-ghost is-${ghost.kind}`} title={`Drag ${ghost.kind === 'tp' ? 'up or down' : 'away'} to set the ${ghost.kind === 'tp' ? 'take profit' : 'stop loss'}`} onPointerDown={(event) => onStartDrag(ghost.line, event)}>{ghost.kind.toUpperCase()}</button>
-        ))}
+        {line.compactSide && ghosts}
+        {line.compactSide ? (
+          <span className="compact-line-value">
+            <span>{line.label}</span>
+            {money !== undefined && Number.isFinite(money) && <b className={money > 0 ? 'is-profit' : money < 0 ? 'is-loss' : ''}>{money > 0 ? '+' : ''}{formatMoney(money)} {currency}</b>}
+          </span>
+        ) : (
+          <>
+            <span>{line.label}</span>
+            {focus === 'focused' && line.tag && <span className="overlay-tag">{line.tag}</span>}
+            {money !== undefined && Number.isFinite(money) && <b className={money > 0 ? 'is-up' : money < 0 ? 'is-down' : ''}>{money > 0 ? '+' : ''}{formatMoney(money)} {currency}</b>}
+            <span className="overlay-price">{formatPrice(line.price, digits)}</span>
+          </>
+        )}
+        {!line.compactSide && ghosts}
         {line.onClose && <button type="button" className="overlay-close" title={line.closeLabel ?? 'Close position'} aria-label={line.closeLabel ?? 'Close position'} onPointerDown={(event) => event.stopPropagation()} onClick={line.onClose}>×</button>}
         {edit?.isAuto && (
           <span className="overlay-actions" role="status">

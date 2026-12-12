@@ -13,44 +13,53 @@ interface QuickTradePanelProps {
   volumeStep: number;
   canTrade: boolean;
   onTrade: (side: 'buy' | 'sell', volume: number) => Promise<void>;
+  onVolumeChange?: (volume: number) => void;
+  isVolumeDisabled?: boolean;
 }
 
 // Sell and buy at market with a volume between them, on the chart. The live One-Click panel and
 // the backtest's panel are the same strip over different brokers.
-export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volumeStep, canTrade, onTrade }: QuickTradePanelProps) {
-  const [volume, setVolume] = useState(0.01);
+export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volumeStep, canTrade, onTrade, onVolumeChange, isVolumeDisabled }: QuickTradePanelProps) {
+  const [volume, setVolume] = useState('0.01');
   const [pendingSide, setPendingSide] = useState<'buy' | 'sell' | null>(null);
   const isQuoted = bid !== undefined && ask !== undefined;
+  const isPositiveVolume = Number.isFinite(Number(volume)) && Number(volume) > 0;
 
   const trade = async (side: 'buy' | 'sell') => {
     setPendingSide(side);
     try {
-      await onTrade(side, volume);
+      await onTrade(side, Number(volume));
     } finally {
       setPendingSide(null);
     }
   };
 
-  const adjust = (delta: number) => setVolume(roundToStep(Math.min(volumeMax, Math.max(volumeMin, volume + delta)), volumeStep));
+  const changeVolume = (value: string) => {
+    setVolume(value);
+    onVolumeChange?.(Number(value));
+  };
+  const adjust = (delta: number) => changeVolume(String(roundToStep(Math.min(volumeMax, Math.max(volumeMin, Number(volume) + delta)), volumeStep)));
+  const volumeDisabled = isVolumeDisabled || !!pendingSide;
 
   return (
     <div className="one-click" onMouseDown={(event) => event.stopPropagation()}>
-      <button className="one-click-side is-sell" disabled={!canTrade || !!pendingSide || !isQuoted} aria-busy={pendingSide === 'sell'} onClick={() => trade('sell')}>
+      <button className="one-click-side is-sell" disabled={!canTrade || !!pendingSide || !isQuoted || !isPositiveVolume} aria-busy={pendingSide === 'sell'} onClick={() => trade('sell')}>
         <span>{pendingSide === 'sell' && <span className="spinner" aria-hidden />}SELL</span>
         <strong>{formatPrice(bid, digits)}</strong>
       </button>
       <div className="one-click-volume">
-        <button onClick={() => adjust(-volumeStep)} aria-label="Decrease volume">-</button>
+        <button disabled={volumeDisabled} onClick={() => adjust(-volumeStep)} aria-label="Decrease volume">-</button>
         <input
           value={volume}
           type="number"
           step={volumeStep}
           aria-label="Volume"
-          onChange={(event) => setVolume(Number(event.target.value) || volumeStep)}
+          disabled={volumeDisabled}
+          onChange={(event) => changeVolume(event.target.value)}
         />
-        <button onClick={() => adjust(volumeStep)} aria-label="Increase volume">+</button>
+        <button disabled={volumeDisabled} onClick={() => adjust(volumeStep)} aria-label="Increase volume">+</button>
       </div>
-      <button className="one-click-side is-buy" disabled={!canTrade || !!pendingSide || !isQuoted} aria-busy={pendingSide === 'buy'} onClick={() => trade('buy')}>
+      <button className="one-click-side is-buy" disabled={!canTrade || !!pendingSide || !isQuoted || !isPositiveVolume} aria-busy={pendingSide === 'buy'} onClick={() => trade('buy')}>
         <span>{pendingSide === 'buy' && <span className="spinner" aria-hidden />}BUY</span>
         <strong>{formatPrice(ask, digits)}</strong>
       </button>

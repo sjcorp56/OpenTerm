@@ -11,6 +11,7 @@ import { dayReference, lossBases, tradingDayKey } from '../shared/trading-day';
 import type { SessionPool, TradingLink } from './session-pool';
 import { platformOf } from './account-registry';
 import { isLiquidationClose, isStopBeforeLiquidation, safeLeverage } from '../shared/leverage';
+import { openingRestriction } from './trading-restrictions';
 
 export interface ManagerState {
   rules: PositionRule[];
@@ -141,6 +142,8 @@ export class TradeManager extends EventEmitter {
   // Opening trades from any source (manual, risk ticket, webhook, copier) pass
   // through here, so a tripped guard blocks them all.
   async canOpen(accountId: string, symbol?: string, lots = 0): Promise<string | null> {
+    const restriction = openingRestriction(symbol);
+    if (restriction) return restriction;
     const guard = this.enabledGuard(accountId);
     if (!guard) return null;
     const state = this.guardStates.get(accountId);

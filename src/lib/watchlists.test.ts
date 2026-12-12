@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AccountProfile, TerminalApi } from '../../shared/protocol';
+import type { AccountProfile, SymbolSpec, TerminalApi } from '../../shared/protocol';
 
 const stored = new Map<string, string>();
 const storage = {
@@ -38,4 +38,24 @@ test('forex and crypto accounts keep their own watchlists, and exchanges share t
   session.set({ profileId: 'binance:demo|1' });
   assert.deepEqual(names(activeWatchlist(watchlists.get())), [...defaultSymbols.crypto, 'LINKUSDT'], 'Binance shows the Bybit lists');
   assert.ok(stored.has('openterm.watchlists.v2') && stored.has('openterm.watchlists.bybit.v1'));
+});
+
+test('Market Watch shows XAUUSD but hides other XAU symbols without removing saved entries', async () => {
+  const [, { rowsOf }] = await loaded;
+  const list = {
+    id: 'list', name: 'Main', entries: [
+      { kind: 'section' as const, id: 's', name: 'Markets', isCollapsed: false },
+      { kind: 'symbol' as const, name: 'EURUSD' },
+      { kind: 'symbol' as const, name: 'mXauUsd' },
+      { kind: 'symbol' as const, name: 'XAUJPY' },
+    ],
+  };
+  const symbols = {
+    EURUSD: { name: 'EURUSD' } as SymbolSpec,
+    'XAUUSD.m': { name: 'XAUUSD.m' } as SymbolSpec,
+    XAUJPY: { name: 'XAUJPY' } as SymbolSpec,
+  };
+  const rows = rowsOf(list, symbols);
+  assert.deepEqual(rows.map((row) => row.kind === 'section' ? `${row.entry.name}:${row.count}` : row.name), ['Markets:2', 'EURUSD', 'mXauUsd']);
+  assert.equal(list.entries.length, 4);
 });

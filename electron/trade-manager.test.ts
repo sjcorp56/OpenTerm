@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { AccountGuard } from '../shared/automation';
 import { defaultGuard } from '../shared/automation';
 import type { NewsEvent } from '../shared/news';
-import { FakeLink, account, memoryStore, position } from './automation-fixtures';
+import { FakeLink, account, memoryStore, order, position } from './automation-fixtures';
 import { SessionPool } from './session-pool';
 import { TradeManager, type ManagerState, type NewsSource } from './trade-manager';
 
@@ -140,6 +140,37 @@ test('bulk close filters by profit and side', async () => {
   assert.deepEqual(link.positions.map((item) => item.ticket), [2]);
 });
 
+test('reversing a blocked XAU cross is refused before closing it', async () => {
+  const { link, manager } = await setup();
+  link.positions = [position({ ticket: 1, symbol: 'XAUJPY.m' })];
+  await assert.rejects(manager.bulk({ kind: 'reverse', ticket: 1 }), /blocked.*XAU/i);
+  assert.equal(link.sent.length, 0);
+  assert.equal(link.positions.length, 1);
+});
+
+test('close all attempts each position and leaves pending orders intact when one fails', async () => {
+  const { link, manager } = await setup();
+  link.positions = [position({ ticket: 1, volume: 2 }), position({ ticket: 2, side: 'sell', volume: 3 })];
+  link.orders = [order()];
+  link.respond = (request) => {
+    if (request.position === 2) return { retcode: 1, isSuccess: false, comment: 'Rejected' };
+    link.applyTrade(request);
+    return { retcode: 10009, isSuccess: true, comment: 'Done' };
+  };
+
+  const outcomes = await manager.bulk({ kind: 'closeAll', accountId: ACCOUNT });
+  assert.deepEqual(link.sent.map(({ position: ticket, volume, type }) => ({ ticket, volume, type })), [
+    { ticket: 1, volume: 2, type: 'sell' },
+    { ticket: 2, volume: 3, type: 'buy' },
+  ]);
+  assert.deepEqual(outcomes.map(({ ticket, result }) => ({ ticket, success: result.isSuccess })), [
+    { ticket: 1, success: true },
+    { ticket: 2, success: false },
+  ]);
+  assert.deepEqual(link.positions.map((item) => item.ticket), [2]);
+  assert.equal(link.orders.length, 1);
+});
+
 test('a bulk request with a symbol only touches that symbol', async () => {
   const { link, manager } = await setup();
   link.positions = [position({ ticket: 1, profit: 10 }), position({ ticket: 2, symbol: 'GBPUSD', profit: 4 }), position({ ticket: 3, side: 'sell', profit: -2 })];
@@ -148,6 +179,16 @@ test('a bulk request with a symbol only touches that symbol', async () => {
   const sells = await manager.bulk({ kind: 'closeSells', symbol: 'GBPUSD' });
   assert.equal(sells.length, 0);
   assert.deepEqual(link.positions.map((item) => item.ticket), [2, 3]);
+});
+
+test('close symbol closes only matching positions and keeps pending orders', async () => {
+  const { link, manager } = await setup();
+  link.positions = [position({ ticket: 1 }), position({ ticket: 2, symbol: 'GBPUSD' }), position({ ticket: 3, side: 'sell' })];
+  link.orders = [order()];
+  const outcomes = await manager.bulk({ kind: 'closeSymbol', symbol: 'EURUSD', accountId: ACCOUNT });
+  assert.deepEqual(outcomes.map((outcome) => outcome.ticket), [1, 3]);
+  assert.deepEqual(link.positions.map((item) => item.ticket), [2]);
+  assert.equal(link.orders.length, 1);
 });
 
 test('risk order sizes, splits targets and attaches break-even after the first target', async () => {

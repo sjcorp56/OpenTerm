@@ -138,6 +138,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       symbol: current.symbol,
       timeframe: toChartTimeframe(current.timeframe),
       provider: chartProvider,
+      historyBars: 200,
       title: chartTitle(current, descriptionOf(current.symbol)),
       theme: chartTheme(current.theme, themeStore.get().theme),
       priceStyle: current.type,

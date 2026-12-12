@@ -216,7 +216,7 @@ export function sortSymbols(list: Watchlist): Watchlist {
   return { ...list, entries };
 }
 
-export function watchRows(list: Watchlist, resolve: Resolve): WatchRow[] {
+export function watchRows(list: Watchlist, resolve: Resolve, isVisible: (name: string, symbol: string | null) => boolean = () => true): WatchRow[] {
   const rows: WatchRow[] = [];
   let header = -1;
   let isCollapsed = false;
@@ -227,9 +227,11 @@ export function watchRows(list: Watchlist, resolve: Resolve): WatchRow[] {
       rows.push({ entry, index, kind: 'section', count: 0 });
       return;
     }
+    const symbol = resolve(entry.name);
+    if (!isVisible(entry.name, symbol)) return;
     const row = rows[header];
     if (row?.kind === 'section') rows[header] = { ...row, count: row.count + 1 };
-    if (!isCollapsed) rows.push({ index, kind: 'symbol', name: entry.name, symbol: resolve(entry.name) });
+    if (!isCollapsed) rows.push({ index, kind: 'symbol', name: entry.name, symbol });
   });
   return rows;
 }

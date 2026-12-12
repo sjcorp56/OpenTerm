@@ -372,6 +372,26 @@ test('close-by validates opposite same-symbol positions and uses source first-po
   } finally { link.disconnect(); }
 });
 
+test('blocked XAU position deals must reduce the position on the matching symbol', async (t) => {
+  const { link } = fixture((client) => {
+    client.detailsName = 'XAUJPY';
+    client.marketSymbols = async () => [{ id: 17, flags: 0, digits: 5, calcMode: 0, name: 'XAUJPY', path: 'Metals', basis: '', description: 'Gold vs Japanese Yen' }];
+    const record = Buffer.alloc(WEB_POSITION_BYTES);
+    record.writeBigInt64LE(51n, 0);
+    record.write('XAUJPY', 24, 'utf16le');
+    record.writeUInt32LE(0, 88);
+    record.writeDoubleLE(1.1, 100);
+    record.writeBigUInt64LE(100000000n, 124);
+    client.snapshotPayload = new BinaryWriter(8 + WEB_POSITION_BYTES).u32(1).bytes(record).u32(0).finish();
+  });
+  t.after(() => link.disconnect());
+  await loggedIn(link);
+  await assert.rejects(link.request('order.check', { action: 'deal', position: 51, symbol: 'XAUJPY', type: 'buy', volume: 1 }), /position-reducing/);
+  await assert.rejects(link.request('order.check', { action: 'deal', position: 51, symbol: 'EURUSD', type: 'sell', volume: 1 }), /symbol mismatch/);
+  await assert.rejects(link.request('order.check', { action: 'pending', position: 51, type: 'buyLimit', volume: 1 }), /blocked.*XAU/i);
+  assert.equal((await link.request('order.check', { action: 'deal', position: 51, symbol: 'XAUJPY', type: 'sell', volume: 1 })).isSuccess, true);
+});
+
 test('a bot check stops reconnecting instead of retrying the challenged host', async (t) => {
   let isChallenged = false;
   const { link, clients } = fixture((client) => {

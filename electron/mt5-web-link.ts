@@ -14,6 +14,8 @@ import { aggregateRates, timeframePlan, timeframeStart } from './mt5-web-timefra
 import { decodeHistory, decodeRates, encodeHistoryRequest, encodeRatesRequest } from './mt5-web-history';
 import { applyOrderChange, applyPositionChange, encodeTradeRequest, parseTradeAdmission, parseTradeResponse, parseTradeSnapshot, parseTradeTransactions, TransactionAction } from './mt5-web-trading';
 import { conversionCandidates, conversionRate, floatingProfit, moneyPerUnit, type Quote, type Valuation } from '../shared/valuation';
+import { isBlockedOpeningSymbol } from '../shared/trading-restrictions';
+import { openingRestriction } from './trading-restrictions';
 
 interface PendingTrade {
   readonly timer: NodeJS.Timeout;
@@ -610,12 +612,27 @@ export class Mt5WebLink extends EventEmitter {
     if (request.action === 'modify' || request.action === 'remove') {
       const order = this.orders.find((order) => order.ticket === request.order);
       if (!order) throw new Error('Order is absent from the current broker snapshot');
+      if (request.action === 'modify' && isBlockedOpeningSymbol(order.symbol) && request.volume !== undefined && request.volume > order.volumeInitial) {
+        throw new Error(`Increasing pending order volume is blocked for ${order.symbol}.`);
+      }
+      if (request.symbol && request.symbol !== order.symbol && (isBlockedOpeningSymbol(request.symbol) || isBlockedOpeningSymbol(order.symbol))) {
+        throw new Error('Order symbol mismatch');
+      }
       return { symbol: order.symbol, type: order.type, volume: order.volumeInitial, price: order.priceOpen, sl: order.sl, tp: order.tp, expiration: order.expiration, stoplimit: order.stoplimit, ...request };
     }
     if (request.position) {
       const position = this.positions.find((position) => position.ticket === request.position);
       if (!position) throw new Error('Position is absent from the current broker snapshot');
       if (request.action === 'deal' && (request.volume ?? 0) > position.volume) throw new Error('Close volume exceeds the open position');
+      if (request.symbol && request.symbol !== position.symbol && (isBlockedOpeningSymbol(request.symbol) || isBlockedOpeningSymbol(position.symbol))) {
+        throw new Error('Position symbol mismatch');
+      }
+      if (isBlockedOpeningSymbol(position.symbol)) {
+        if (request.action === 'pending') throw new Error(openingRestriction(position.symbol)!);
+        if (request.action === 'deal' && request.type !== (position.side === 'buy' ? 'sell' : 'buy')) {
+          throw new Error(`Only position-reducing trades are allowed for ${position.symbol}.`);
+        }
+      }
       return { symbol: position.symbol, ...request };
     }
     return request;

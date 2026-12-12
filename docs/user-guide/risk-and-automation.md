@@ -7,6 +7,15 @@ workspace (Ctrl+4), the order dialog and the chart.
 > Automation runs inside OpenTerm5. It acts only while OpenTerm5 is running and connected to the account.
 > Keep a broker-side stop loss on every position that you cannot watch.
 
+## XAU trading restriction
+
+Across all accounts, OpenTerm5 blocks new market positions and pending orders whose symbol contains
+`XAU`, ignoring case. Existing positions can still be closed and their stops managed. Existing pending
+orders are not cancelled automatically and can still fill at the broker; cancel them separately if
+needed. Matching symbols are hidden from symbol search and Market Watch; saved watchlists and data
+needed for existing positions remain intact. This restriction applies only to orders sent through
+OpenTerm5.
+
 ## Risk-based orders
 
 Open the order dialog (F9) and switch to **Risk-based**. Instead of choosing a volume, you choose how

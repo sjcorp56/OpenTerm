@@ -1,5 +1,6 @@
 import { feedSymbol, isBrokerSymbol } from '../../shared/feeds';
 import { instrumentKey, symbolCore } from '../../shared/symbol-match';
+import { isBlockedOpeningSymbol } from '../../shared/trading-restrictions';
 
 // What search reads of a symbol: the broker's specifications and the data feeds' markets both have it.
 export interface SearchableSymbol {
@@ -45,7 +46,7 @@ export function symbolCategory(path: string): string {
 function indexOf(symbols: SymbolList<SearchableSymbol>): IndexedSymbol[] {
   let found = indexes.get(symbols);
   if (found) return found;
-  found = Object.values(symbols).map((spec) => {
+  found = Object.values(symbols).filter((spec) => !isBlockedOpeningSymbol(spec.name)).map((spec) => {
     const name = feedSymbol(spec.name);
     const description = spec.description.toLowerCase();
     return {

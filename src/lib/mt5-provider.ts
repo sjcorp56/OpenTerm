@@ -4,7 +4,6 @@ import { fromChartTimeframe, isSecondsTimeframe, timeframeSeconds, type ChartTim
 import { log, session, terminal } from './session';
 import { TickBarBook } from './tick-bars';
 
-const HISTORY_BARS = 2000;
 const MAX_HISTORY_BARS = 20000;
 
 // Seconds bars for every symbol the terminal receives quotes for, from start-up.
@@ -46,12 +45,11 @@ export const mt5Provider: DataProvider = {
   async getBars(ticker, chartTimeframe, range) {
     const timeframe = timeframeOf(chartTimeframe);
     if (isSecondsTimeframe(timeframe)) {
-      return tickBars.bars(ticker, timeframeSeconds(timeframe)).filter((bar) => isBefore(bar, range.to)).slice(-Math.max(range.limit, HISTORY_BARS));
+      return tickBars.bars(ticker, timeframeSeconds(timeframe)).filter((bar) => isBefore(bar, range.to)).slice(-range.limit);
     }
     await whenLinked();
     const seconds = timeframeSeconds(timeframe);
-    // The first load keeps the depth MT5 users are used to; older pages use the chart's own size.
-    const limit = range.to === undefined ? Math.max(range.limit, HISTORY_BARS) : range.limit;
+    const limit = range.limit;
     // MetaTrader serves the latest bars by count, so reaching back means asking for every bar
     // since the requested end.
     const since = range.to ? Math.max(0, Math.ceil((Date.now() - range.to) / 1000 / seconds)) : 0;

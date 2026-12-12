@@ -1,5 +1,6 @@
 import { marketOf, type Market, type Platform, type SymbolSpec } from '../../shared/protocol';
 import { matchSymbol } from '../../shared/symbol-match';
+import { isBlockedOpeningSymbol } from '../../shared/trading-restrictions';
 import { log, session, setWatchedSymbols } from './session';
 import { Store, useStore } from './store';
 import { newId } from './workspace';
@@ -86,7 +87,7 @@ function cached<T>(cache: WeakMap<Watchlist, WeakMap<Record<string, SymbolSpec>,
 }
 
 export function rowsOf(list: Watchlist, symbols: Record<string, SymbolSpec>): WatchRow[] {
-  return cached(rowCache, list, symbols, () => watchRows(list, resolverFor(symbols)));
+  return cached(rowCache, list, symbols, () => watchRows(list, resolverFor(symbols), (name, symbol) => !isBlockedOpeningSymbol(name) && (!symbol || !isBlockedOpeningSymbol(symbol))));
 }
 
 export function watchedSpecs(list: Watchlist, symbols: Record<string, SymbolSpec>): SymbolSpec[] {

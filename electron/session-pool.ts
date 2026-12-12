@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import type { Account, ExchangeCredentials, JournalEntry, LinkState, Platform, TerminalEvent, TerminalMethod, TerminalMethods, Tick, TradeRequest, TradeSnapshot } from '../shared/protocol';
 import type { CopierLinkState } from '../shared/automation';
 import { canTradeSymbol, feedSymbol } from '../shared/feeds';
+import { restrictedTradeRefusal } from './trading-restrictions';
 
 // Returns why a trade request must not be sent, or null to send it.
 export type TradeGate = (request: TradeRequest) => string | null;
@@ -46,7 +47,7 @@ export class SessionPool extends EventEmitter {
     private readonly create: (platform: Platform) => TradingLink,
   ) {
     super();
-    ui.setTradeGate((request) => dataOnlyRefusal(request) ?? (this.uiAccount ? this.admit?.(this.uiAccount, request) ?? null : null));
+    ui.setTradeGate((request) => dataOnlyRefusal(request) ?? restrictedTradeRefusal(request) ?? (this.uiAccount ? this.admit?.(this.uiAccount, request) ?? null : null));
   }
 
   // One gate sees every trade request on every session, whichever engine or window sent it.
@@ -167,7 +168,7 @@ export class SessionPool extends EventEmitter {
     }
     this.close(accountId);
     const link = this.create(credentials.platform);
-    link.setTradeGate((request) => dataOnlyRefusal(request) ?? this.admit?.(accountId, request) ?? null);
+    link.setTradeGate((request) => dataOnlyRefusal(request) ?? restrictedTradeRefusal(request) ?? this.admit?.(accountId, request) ?? null);
     this.background.set(accountId, link);
     link.on('event', (event: TerminalEvent, data: unknown) => {
       if (this.background.get(accountId) !== link) return;

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { isExchangePlatform, platforms, type ConnectionSettings, type Platform, type ResolvedServer, type SymbolSpec } from '../../../shared/protocol';
+import { isBlockedOpeningSymbol } from '../../../shared/trading-restrictions';
 import { refreshSession, session, signingIn, signInName, terminal } from '../../lib/session';
 import { searchSymbols } from '../../lib/symbol-search';
 import { rowsOf, toggleWatched, useActiveWatchlist, watchedSpecs } from '../../lib/watchlists';
@@ -21,7 +22,7 @@ export function SymbolsDialog() {
   const missing = rowsOf(list, symbols).filter((row) => row.kind === 'symbol' && !row.symbol).length;
   const groups = useMemo(() => {
     const result = new Map<string, SymbolSpec[]>();
-    const matches = query.trim() ? searchSymbols(symbols, query, { limit: 500 }) : Object.values(symbols);
+    const matches = query.trim() ? searchSymbols(symbols, query, { limit: 500 }) : Object.values(symbols).filter((spec) => !isBlockedOpeningSymbol(spec.name));
     for (const spec of matches) {
       const group = spec.path.split('\\').slice(0, -1).join(' \\ ') || 'Symbols';
       result.set(group, [...(result.get(group) ?? []), spec]);

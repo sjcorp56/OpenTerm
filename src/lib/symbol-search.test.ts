@@ -35,6 +35,18 @@ test('categories come from the first path folder, largest first', () => {
   assert.deepEqual(find('eur', 'Metals'), []);
 });
 
+test('XAUUSD is searchable but other XAU symbols and feed markets are excluded', () => {
+  const mixed = Object.fromEntries([
+    spec('mXauUsd', 'Gold', 'Metals'),
+    spec('XAUJPY', 'Gold vs Japanese Yen', 'Metals'),
+    spec('EURUSD', 'Euro', 'Forex'),
+    spec('HYPERLIQUID:XAUUSD', 'Gold', 'Hyperliquid'),
+  ].map((item) => [item.name, item]));
+  assert.deepEqual(searchSymbols(mixed, '').map((item) => item.name), ['EURUSD', 'mXauUsd']);
+  assert.deepEqual(searchSymbols(mixed, 'xau').map((item) => item.name), ['mXauUsd']);
+  assert.deepEqual(symbolCategories(mixed), ['Forex', 'Metals']);
+});
+
 test('data feed markets match by their own name, after the broker name matches and before description matches', () => {
   const feed = (name: string, description: string, path: string) => ({ name: `HYPERLIQUID:${name}`, description, path: `Hyperliquid\\${path}\\${name}` });
   const mixed = Object.fromEntries([

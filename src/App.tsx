@@ -30,7 +30,6 @@ import { AboutDialog, ConnectionDialog, LoginDialog, SymbolsDialog } from './com
 import { ModifyOrderDialog, ModifyPositionDialog } from './components/dialogs/ModifyDialogs';
 import { OrderDialog } from './components/dialogs/OrderDialog';
 import { StatusBar } from './components/StatusBar';
-import { Toolbar } from './components/Toolbar';
 import { Toolbox } from './components/Toolbox';
 import { HintBubble } from './components/ui/Hint';
 import { handleShortcut } from './lib/commands';
@@ -125,7 +124,6 @@ export function App() {
       {page === 'signals' && <main className="workbench is-page"><SignalsPage /></main>}
       {page === 'automation' && <main className="workbench is-page"><AutomationPage /></main>}
       {page === 'journaling' && <main className="workbench is-page"><JournalingPage /></main>}
-      {page === 'trading' && <Toolbar />}
       {/* Every slot below stays in place across modes, so the charts survive a mode switch. */}
       <main className={`workbench${page !== 'trading' ? ' is-offstage' : ''}`} aria-hidden={page !== 'trading'}>
         <Dock side="left" items={dockItems(state, 'left')} depthSymbol={state.depthSymbol} />

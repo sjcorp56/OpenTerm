@@ -62,14 +62,15 @@ The browser mode still uses Electron in the background.
   MT5 profiles through the existing account handlers. Forgetting the active
   profile disconnects it and removes its saved password; browser forget is unverified.
 - Manual MT5 orders support demo and live accounts. The bottom-center quick-order
-  panel previews Buy and Sell with draggable SL and TP, estimated outcomes in
+  panel previews Buy and Sell with editable volume, draggable SL and TP, estimated outcomes in
   account currency, and explicit Confirm and Cancel buttons. Other order entry and
   existing position edits are unchanged. Live orders use real funds. The
   bridge validates request shape, prevents concurrent submissions, keeps submission
   identifiers for the lifetime of the backend, and does not retry unknown outcomes.
   Following a disconnect or unknown outcome, reconcile positions and history before
   restarting and retrying. These protections do not survive a backend restart.
-- Automation requests and risk tickets remain unavailable. Saved automatic position
+- Automation requests and risk tickets remain unavailable. The Toolbox's close-all button uses
+  sequential manual close requests and stops on the first failure. Saved automatic position
   rules, guard close-all actions, copier, signals and sync are paused in preview mode.
   Existing saved guard admission checks still apply to manual orders. A saved MT5
   password may be used for automatic login through the existing OS-backed storage.
