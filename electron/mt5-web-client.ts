@@ -50,10 +50,10 @@ export function buildLoginPayload(credentials: WebCredentials, identity: Uint8Ar
     throw new Error('Password must contain between 1 and 32 UTF-16 code units');
   }
   if (identity.byteLength !== 16) throw new Error('Device identity must be 16 bytes');
-  return new BinaryWriter(912)
+  return new BinaryWriter(920)
     .u32(0).fixedString(credentials.password, 64).fixedString(credentials.otp ?? '', 128)
     .bytes(identity).fixedString('', 64).fixedString('', 64).u64(0n).fixedString('', 128)
-    .u32(0).fixedString('', 256).u64(credentials.login).bytes(Buffer.alloc(160)).u64(0n).finish();
+    .u32(0).fixedString('', 256).u64(credentials.login).bytes(Buffer.alloc(160)).u64(0n).u64(0n).finish();
 }
 
 export class Mt5WebClient extends EventEmitter {

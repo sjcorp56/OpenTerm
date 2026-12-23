@@ -5,7 +5,7 @@ import { buildLoginPayload, Mt5WebClient, parseAccount } from './mt5-web-client'
 test('password login uses the observed fixed offsets and exact unsigned account ID', () => {
   const identity = Buffer.alloc(16, 0x33);
   const payload = buildLoginPayload({ login: 9007199254740993n, password: 'demo', otp: '123456' }, identity);
-  assert.equal(payload.length, 912);
+  assert.equal(payload.length, 920);
   assert.equal(payload.readUInt32LE(0), 0);
   assert.equal(payload.subarray(4, 12).toString('utf16le'), 'demo');
   assert.equal(payload.subarray(68, 80).toString('utf16le'), '123456');
@@ -14,6 +14,7 @@ test('password login uses the observed fixed offsets and exact unsigned account 
   assert.equal(payload.readBigUInt64LE(736), 9007199254740993n);
   assert.deepEqual(payload.subarray(744, 904), Buffer.alloc(160));
   assert.equal(payload.readBigUInt64LE(904), 0n);
+  assert.equal(payload.readBigUInt64LE(912), 0n);
 });
 
 test('login refuses silently truncated credentials and malformed identity', () => {

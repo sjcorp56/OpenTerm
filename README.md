@@ -429,7 +429,7 @@ For an experimental browser preview, close the desktop application, run
 The browser starts a local session
 automatically; no token entry is needed. Wait for Vite to report that it is ready before opening the page.
 The preview runs Electron in the background and supports MT5 login
-to verified or previously saved broker addresses. Passwords pass through the browser to the local
+to broker addresses approved in the login dialog. Passwords pass through the browser to the local
 backend; choose **Save password securely** to use OS-backed storage for automatic login. The
 loopback-only bridge trusts local processes and permits one browser tab at a time. Close other
 tabs if the connection is in use; the remaining tab retries automatically. Do not expose the

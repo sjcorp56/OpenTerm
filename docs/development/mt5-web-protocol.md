@@ -35,11 +35,11 @@ it. Each statement is backed by a parser or encoder and its tests under `electro
 
 ## Login (command 28)
 
-The 912-byte login body, in order: version (u32, 0), password (32 characters), one-time code
+The 920-byte login body, in order: version (u32, 0), password (32 characters), one-time code
 (64 characters), client ID (16 bytes), `utm_campaign` and `utm_source` from the page address
-(32 characters each), two fields the official client leaves empty, the length and text of the
-referrer's host name, the account login (u64), a 160-byte remembered credential and the previous
-session ID (u64). OpenTerm5 fills the password, code, client ID and login; the rest are empty or zero.
+(32 characters each), two zero-valued fields (u64 and 64 characters), the length and text of the
+referrer's host name, the account login (u64), a 160-byte remembered credential and two zero-valued
+64-bit fields. OpenTerm5 fills the password, code, client ID and login; the rest are empty or zero.
 
 The official web terminal derives the client ID as the first 16 bytes of the SHA-1 of
 `platform;devicePixelRatio;language;<larger>x<smaller screen side>;<stored random number>`, and keeps

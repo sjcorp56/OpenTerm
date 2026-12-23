@@ -215,7 +215,7 @@ export class WebPreviewServer {
       if (input.method === 'account.login') {
         const params = input.params as { server: string; webEndpoint: string };
         if (!verifiedServers.get(params.server.toLowerCase())?.has(params.webEndpoint)) {
-          socket.send(JSON.stringify({ type: 'reply', id, error: 'This broker address is not verified for browser login. Use a known broker terminal or a previously saved account.' }));
+          socket.send(JSON.stringify({ type: 'reply', id, error: 'Resolve this broker address or use a previously saved account before browser login.' }));
           return;
         }
       }
@@ -235,12 +235,7 @@ export class WebPreviewServer {
         }
         if (input.method === 'brokers.resolve' && reply.result && typeof reply.result === 'object') {
           const resolved = reply.result as { source?: unknown; server?: unknown; webEndpoint?: unknown };
-          if (resolved.source === 'known' || resolved.source === 'saved') {
-            rememberServer(resolved.server, resolved.webEndpoint);
-          } else {
-            socket.send(JSON.stringify({ type: 'reply', id, error: 'Unverified broker addresses are not supported for browser login yet.' }));
-            return;
-          }
+          rememberServer(resolved.server, resolved.webEndpoint);
         }
         socket.send(JSON.stringify(reply.error
           ? { type: 'reply', id, error: reply.error.message }

@@ -56,7 +56,9 @@ The browser mode still uses Electron in the background.
   listeners. A loopback WebSocket bridge forwards a restricted set of
   requests and terminal events to the existing service. MT5 credentials entered
   in the browser pass to the backend without being saved in browser local storage.
-- Login is limited to verified or previously saved broker addresses. The user
+- Login is limited to broker addresses that the browser has resolved or that are
+  already saved for an account. Unverified addresses remain subject to explicit
+  approval in the login dialog. The user
   reported connecting and receiving market data; independent verification is pending.
 - Trading Accounts supports listing, adding, connecting, editing and forgetting
   MT5 profiles through the existing account handlers. Forgetting the active

@@ -181,7 +181,7 @@ export function LoginDialog({ profileId }: { profileId?: string }) {
           <span>Password</span>
           <input type="password" disabled={isBusy} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
         </label>
-        {isWebPreview && <p className="is-muted">Your password passes through this browser to the local backend. Only verified or previously saved broker addresses are supported.</p>}
+        {isWebPreview && <p className="is-muted">Your password passes through this browser to the local backend. Unverified broker addresses require approval below the Server field.</p>}
         <label className="field">
           <span>One-time code</span>
           <input disabled={isBusy} value={otp} onChange={(event) => setOtp(event.target.value)} autoComplete="one-time-code" placeholder="Only if your account requires it" />
