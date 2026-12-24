@@ -11,6 +11,7 @@ import { dayReference, lossBases, tradingDayKey } from '../shared/trading-day';
 import type { SessionPool, TradingLink } from './session-pool';
 import { platformOf } from './account-registry';
 import { isLiquidationClose, isStopBeforeLiquidation, safeLeverage } from '../shared/leverage';
+import { instrumentKey } from '../shared/symbol-match';
 import { openingRestriction } from './trading-restrictions';
 
 export interface ManagerState {
@@ -28,6 +29,12 @@ export interface NewsSource {
 export interface ManagerStore {
   load(): Promise<ManagerState>;
   save(state: ManagerState): Promise<void>;
+}
+
+interface ExposureCloseState {
+  baselineVolume: number;
+  attemptedVolume: number;
+  status: 'sending' | 'succeeded' | 'failed' | 'unknown';
 }
 
 const MAX_FAILURES = 3;
@@ -51,6 +58,7 @@ export class TradeManager extends EventEmitter {
   private readonly specs = new Map<string, SymbolSpec>();
   private readonly snapshots = new Map<string, TradeSnapshot>();
   private readonly closingAll = new Set<string>();
+  private readonly exposureCloseStates = new Map<string, Map<number, ExposureCloseState>>();
 
   constructor(
     private readonly pool: SessionPool,
@@ -70,6 +78,16 @@ export class TradeManager extends EventEmitter {
     this.guardStates = new Map(state.guardStates.map((entry) => [entry.accountId, { ...entry, dayStartBalance: entry.dayStartBalance ?? entry.dayStartEquity }]));
     this.requestCounts = new Map((state.requestCounts ?? []).map((entry) => [entry.accountId, entry]));
     this.pool.on('trade', (accountId: string, snapshot: TradeSnapshot) => void this.onTrade(accountId, snapshot));
+    const accountId = this.pool.activeAccount;
+    const link = accountId ? this.pool.link(accountId) : undefined;
+    if (accountId && link) {
+      try {
+        this.cacheSnapshot(accountId, await link.request('trade.snapshot', {}));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.journal(`Could not capture the initial position baseline for ${accountId.split('|').pop()}: ${message}`);
+      }
+    }
   }
 
   state(): ManagerState {
@@ -98,6 +116,16 @@ export class TradeManager extends EventEmitter {
   // Every order.send from any source passes through here before it is sent. Exits stay
   // allowed past the limit so a position can always be closed.
   admit(accountId: string, request: TradeRequest): string | null {
+    const position = request.action === 'deal' && request.position
+      ? this.snapshots.get(accountId)?.positions.find((item) => item.ticket === request.position)
+      : undefined;
+    const symbol = request.symbol ?? position?.symbol;
+    const increasesPosition = position && symbol && instrumentKey(symbol) === instrumentKey(position.symbol)
+      && (request.type === position.side || request.volume !== undefined && request.volume > position.volume + 1e-9);
+    if (request.action === 'pending' || request.action === 'deal' && (!request.position || increasesPosition)) {
+      const restriction = this.existingPositionRestriction(accountId, symbol);
+      if (restriction) return restriction;
+    }
     const guard = this.enabledGuard(accountId);
     const limit = guard?.maxDailyRequests;
     const count = this.requestsToday(accountId, guard);
@@ -114,6 +142,19 @@ export class TradeManager extends EventEmitter {
   private persist(): void {
     void this.store.save(this.state()).catch((error: Error) => this.journal(`Trade manager state was not saved: ${error.message}`));
     this.emit('changed', this.state());
+  }
+
+  private cacheSnapshot(accountId: string, snapshot: TradeSnapshot): void {
+    this.snapshots.set(accountId, { ...snapshot, positions: snapshot.positions.map((position) => ({ ...position })) });
+  }
+
+  private existingPositionRestriction(accountId: string, symbol?: string, ignoredTicket?: number): string | null {
+    if (!symbol) return null;
+    const key = instrumentKey(symbol);
+    const position = this.snapshots.get(accountId)?.positions.find((item) => item.ticket !== ignoredTicket && instrumentKey(item.symbol) === key);
+    return position
+      ? `An open position already exists for ${position.symbol}. Close it before opening another position or increasing its quantity.`
+      : null;
   }
 
   setRule(rule: PositionRule): void {
@@ -141,14 +182,16 @@ export class TradeManager extends EventEmitter {
 
   // Opening trades from any source (manual, risk ticket, webhook, copier) pass
   // through here, so a tripped guard blocks them all.
-  async canOpen(accountId: string, symbol?: string, lots = 0): Promise<string | null> {
+  async canOpen(accountId: string, symbol?: string, lots = 0, ignoredTicket?: number): Promise<string | null> {
     const restriction = openingRestriction(symbol);
     if (restriction) return restriction;
+    const existingPosition = this.existingPositionRestriction(accountId, symbol, ignoredTicket);
+    if (existingPosition) return existingPosition;
     const guard = this.enabledGuard(accountId);
     if (!guard) return null;
     const state = this.guardStates.get(accountId);
     if (state?.trippedAt) return `Equity guard tripped: ${state.reason}. Reset it in Automation to trade again.`;
-    const positions = this.snapshots.get(accountId)?.positions ?? [];
+    const positions = (this.snapshots.get(accountId)?.positions ?? []).filter((position) => position.ticket !== ignoredTicket);
     if (guard.maxOpenPositions && positions.length >= guard.maxOpenPositions) return `Equity guard allows at most ${guard.maxOpenPositions} open positions.`;
     if (guard.maxLotsPerSymbol && symbol) {
       const open = positions.filter((position) => position.symbol === symbol).reduce((sum, position) => sum + position.volume, 0);
@@ -176,8 +219,11 @@ export class TradeManager extends EventEmitter {
   }
 
   private async onTrade(accountId: string, snapshot: TradeSnapshot): Promise<void> {
-    this.snapshots.set(accountId, snapshot);
+    const previous = this.snapshots.get(accountId);
+    const current = { ...snapshot, positions: snapshot.positions.map((position) => ({ ...position })) };
+    this.snapshots.set(accountId, current);
     this.checkGuard(accountId, snapshot);
+    if (platformOf(accountId) === 'mt5' && !this.closingAll.has(accountId)) this.closeAddedExposure(accountId, previous, current);
     if (!this.isAutomaticActionsEnabled) return;
     const open = new Set(snapshot.positions.map((position) => position.ticket));
     const pendingTickets = new Set(snapshot.orders.map((order) => order.ticket));
@@ -189,6 +235,88 @@ export class TradeManager extends EventEmitter {
       const rule = this.rules.find((item) => item.accountId === accountId && item.ticket === position.ticket);
       if (rule && !rule.isPaused) void this.evaluate(accountId, rule, position);
     }
+  }
+
+  private closeAddedExposure(accountId: string, previous: TradeSnapshot | undefined, snapshot: TradeSnapshot): void {
+    const priorVolumeByInstrument = new Map<string, number>();
+    const priorPositions = previous?.positions ?? [];
+    const priorByTicket = new Map(priorPositions.map((position) => [position.ticket, position]));
+    for (const position of priorPositions) {
+      const key = instrumentKey(position.symbol);
+      priorVolumeByInstrument.set(key, (priorVolumeByInstrument.get(key) ?? 0) + position.volume);
+    }
+
+    const currentByInstrument = new Map<string, Position[]>();
+    for (const position of snapshot.positions) {
+      const key = instrumentKey(position.symbol);
+      const positions = currentByInstrument.get(key) ?? [];
+      positions.push(position);
+      currentByInstrument.set(key, positions);
+    }
+    const additionalTickets = new Set<number>();
+    for (const positions of currentByInstrument.values()) {
+      positions.sort((left, right) => left.time - right.time || left.ticket - right.ticket);
+      for (const position of positions.slice(1)) additionalTickets.add(position.ticket);
+    }
+
+    const states = this.exposureCloseStates.get(accountId);
+    for (const [ticket, state] of states ?? []) {
+      const position = snapshot.positions.find((item) => item.ticket === ticket);
+      if (!position || position.volume <= state.baselineVolume + 1e-9) {
+        states?.delete(ticket);
+        continue;
+      }
+      if (state.status !== 'sending' && state.status !== 'unknown' && Math.abs(position.volume - state.attemptedVolume) > 1e-9) {
+        this.sendExposureClose(accountId, position, state);
+      }
+    }
+    if (states && !states.size) this.exposureCloseStates.delete(accountId);
+
+    for (const position of snapshot.positions) {
+      const key = instrumentKey(position.symbol);
+      const isAdditionalPosition = additionalTickets.has(position.ticket);
+      if (!(priorVolumeByInstrument.get(key) ?? 0) && !isAdditionalPosition) continue;
+      const prior = priorByTicket.get(position.ticket);
+      const baselineVolume = !isAdditionalPosition && prior && instrumentKey(prior.symbol) === key && prior.side === position.side ? prior.volume : 0;
+      if (position.volume <= baselineVolume + 1e-9 || this.exposureCloseStates.get(accountId)?.has(position.ticket)) continue;
+      const state = { baselineVolume, attemptedVolume: position.volume, status: 'sending' as const };
+      const accountStates = this.exposureCloseStates.get(accountId) ?? new Map<number, ExposureCloseState>();
+      accountStates.set(position.ticket, state);
+      this.exposureCloseStates.set(accountId, accountStates);
+      this.sendExposureClose(accountId, position, state);
+    }
+  }
+
+  private sendExposureClose(accountId: string, position: Position, state: ExposureCloseState): void {
+    const link = this.pool.link(accountId);
+    if (!link) {
+      state.status = 'failed';
+      this.journal(`Could not close added ${position.symbol} exposure #${position.ticket}: the account is no longer connected.`);
+      return;
+    }
+    const volume = position.volume - state.baselineVolume;
+    if (volume <= 1e-9) return;
+    state.status = 'sending';
+    state.attemptedVolume = position.volume;
+    void (async () => {
+      try {
+        const result = await link.request('order.send', {
+          action: 'deal', symbol: position.symbol, position: position.ticket, volume,
+          type: position.side === 'buy' ? 'sell' : 'buy',
+        });
+        if (!result.isSuccess) {
+          state.status = 'failed';
+          this.journal(`Could not close added ${position.symbol} exposure #${position.ticket}: ${result.comment}`);
+          return;
+        }
+        state.status = 'succeeded';
+        this.journal(`Closed ${result.volume ?? volume} added ${position.symbol} exposure from position #${position.ticket}; an existing position was already open.`);
+      } catch (error) {
+        state.status = 'unknown';
+        const message = error instanceof Error ? error.message : String(error);
+        this.journal(`The close of added ${position.symbol} exposure #${position.ticket} has an unknown outcome: ${message}. OpenTerm will not retry this uncertain close automatically; check the broker position.`);
+      }
+    })();
   }
 
   private async evaluate(accountId: string, rule: PositionRule, position: Position): Promise<void> {
@@ -356,10 +484,15 @@ export class TradeManager extends EventEmitter {
     } else if (request.kind === 'reverse') {
       const position = snapshot.positions.find((item) => item.ticket === request.ticket);
       if (!position) throw new Error('Position is no longer open');
-      const blocked = await this.canOpen(accountId, position.symbol, 0);
+      const blocked = await this.canOpen(accountId, position.symbol, position.volume, position.ticket);
       if (blocked) throw new Error(blocked);
       const closed = await closing(position);
-      if (closed.isSuccess) await send(position.ticket, position.symbol, { action: 'deal', symbol: position.symbol, volume: position.volume, type: position.side === 'buy' ? 'sell' : 'buy', comment: position.comment });
+      if (closed.isSuccess) {
+        this.cacheSnapshot(accountId, await link.request('trade.snapshot', {}));
+        const blockedAfterClose = await this.canOpen(accountId, position.symbol, position.volume);
+        if (blockedAfterClose) outcomes.push({ ticket: position.ticket, symbol: position.symbol, result: { retcode: 0, isSuccess: false, comment: blockedAfterClose } });
+        else await send(position.ticket, position.symbol, { action: 'deal', symbol: position.symbol, volume: position.volume, type: position.side === 'buy' ? 'sell' : 'buy', comment: position.comment });
+      }
     }
     const failed = outcomes.filter((outcome) => !outcome.result.isSuccess).length;
     this.journal(`${request.kind}: ${outcomes.length - failed} done, ${failed} failed`);

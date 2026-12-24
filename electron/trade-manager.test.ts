@@ -10,10 +10,11 @@ import { TradeManager, type ManagerState, type NewsSource } from './trade-manage
 const ACCOUNT = 'wss://fake|1';
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
-async function setup(time = Date.UTC(2026, 9, 13, 12), news?: NewsSource) {
+async function setup(time = Date.UTC(2026, 9, 13, 12), news?: NewsSource, initialPositions: ReturnType<typeof position>[] = [], accountId = ACCOUNT) {
   const link = new FakeLink();
+  link.positions = initialPositions;
   const pool = new SessionPool(link, () => undefined, () => new FakeLink());
-  pool.afterUiChange(ACCOUNT, null);
+  pool.afterUiChange(accountId, null);
   const store = memoryStore<ManagerState>({ rules: [], guards: [], guardStates: [], requestCounts: [] });
   const messages: string[] = [];
   const clock = { time };
@@ -21,10 +22,10 @@ async function setup(time = Date.UTC(2026, 9, 13, 12), news?: NewsSource) {
   await manager.init();
   pool.setAdmission((accountId, request) => manager.admit(accountId, request));
   const tick = async () => {
-    pool.emit('trade', ACCOUNT, { account: link.info, orders: link.orders, positions: link.positions });
+    pool.emit('trade', accountId, { account: link.info, orders: link.orders, positions: link.positions });
     await settle();
   };
-  return { link, pool, manager, messages, tick, clock, store };
+  return { link, pool, manager, messages, tick, clock, store, accountId };
 }
 
 test('trailing stop follows price in steps and never loosens', async () => {
@@ -132,6 +133,110 @@ test('position and lot caps block new trades', async () => {
   assert.match(await manager.canOpen(ACCOUNT) ?? '', /2 open positions/);
 });
 
+test('an open instrument blocks new positions and quantity increases but still allows exits', async () => {
+  const { link, manager, tick } = await setup();
+  link.positions = [position({ symbol: 'EURUSD.pro' })];
+  await tick();
+
+  assert.match(await manager.canOpen(ACCOUNT, 'EURUSD', 0.1) ?? '', /open position already exists/i);
+  await assert.rejects(link.request('order.send', { action: 'deal', type: 'buy', symbol: 'EURUSD', volume: 0.1 }), /open position already exists/i);
+  await assert.rejects(link.request('order.send', { action: 'deal', type: 'sell', symbol: 'EURUSD.m', volume: 0.1 }), /open position already exists/i);
+  await assert.rejects(link.request('order.send', { action: 'pending', type: 'buyLimit', symbol: 'EURUSD', volume: 0.1 }), /open position already exists/i);
+  await assert.rejects(link.request('order.send', { action: 'deal', type: 'buy', symbol: 'EURUSD.pro', position: 100, volume: 0.1 }), /open position already exists/i);
+  await assert.rejects(link.request('order.send', { action: 'deal', type: 'sell', symbol: 'EURUSD.pro', position: 100, volume: 1.1 }), /open position already exists/i);
+
+  assert.equal((await link.request('order.send', { action: 'deal', type: 'buy', symbol: 'GBPUSD', volume: 0.1 })).isSuccess, true);
+  assert.equal((await link.request('order.send', { action: 'deal', type: 'sell', symbol: 'EURUSD.pro', position: 100, volume: 1 })).isSuccess, true);
+  await tick();
+  assert.equal(await manager.canOpen(ACCOUNT, 'EURUSD', 0.1), null);
+});
+
+test('a new same-instrument position added outside OpenTerm is closed, but the initial position is kept', async () => {
+  const { link, tick } = await setup();
+  link.positions = [position({ ticket: 100, volume: 1 })];
+  await tick();
+  assert.equal(link.sent.length, 0, 'the initial snapshot establishes the baseline');
+
+  link.positions.push(position({ ticket: 101, symbol: 'EURUSD.pro', side: 'sell', volume: 0.25 }));
+  await tick();
+
+  assert.deepEqual(link.sent.map(({ position: ticket, volume, type }) => ({ ticket, volume, type })), [
+    { ticket: 101, volume: 0.25, type: 'buy' },
+  ]);
+  assert.deepEqual(link.positions.map((item) => item.ticket), [100]);
+});
+
+test('an existing position at startup is used as the mobile-order exposure baseline', async () => {
+  const { link, tick } = await setup(Date.UTC(2026, 9, 13, 12), undefined, [position({ ticket: 100, volume: 1 })]);
+  link.positions.push(position({ ticket: 101, symbol: 'EURUSD.pro', volume: 0.25 }));
+  await tick();
+
+  assert.deepEqual(link.sent.map(({ position: ticket, volume }) => ({ ticket, volume })), [
+    { ticket: 101, volume: 0.25 },
+  ]);
+  assert.deepEqual(link.positions.map((item) => item.ticket), [100]);
+});
+
+test('an external increase to an existing position closes only the added volume', async () => {
+  const { link, tick } = await setup();
+  link.positions = [position({ ticket: 100, volume: 1 })];
+  await tick();
+  link.positions[0].volume = 1.5;
+  await tick();
+
+  assert.deepEqual(link.sent.map(({ position: ticket, volume, type }) => ({ ticket, volume, type })), [
+    { ticket: 100, volume: 0.5, type: 'sell' },
+  ]);
+  assert.equal(link.positions[0].volume, 1);
+});
+
+test('an MT5 BTC position keeps its first 0.01 and closes a later 0.01 increase', async () => {
+  const { link, tick } = await setup(Date.UTC(2026, 9, 13, 12), undefined, [position({ ticket: 100, symbol: 'BTCUSD', volume: 0.01 })]);
+  link.positions[0].volume = 0.02;
+  await tick();
+
+  assert.deepEqual(link.sent.map(({ position: ticket, volume, type }) => ({ ticket, volume, type })), [
+    { ticket: 100, volume: 0.01, type: 'sell' },
+  ]);
+  assert.equal(link.positions[0].volume, 0.01);
+});
+
+test('MT5 keeps the oldest position and closes later positions even in the first received snapshot', async () => {
+  const { link, tick } = await setup(Date.UTC(2026, 9, 13, 12), undefined, [
+    position({ ticket: 100, symbol: 'BTCUSD', volume: 0.01, time: 1 }),
+    position({ ticket: 101, symbol: 'BTCUSD', volume: 0.01, time: 2 }),
+  ]);
+  await tick();
+
+  assert.deepEqual(link.sent.map(({ position: ticket, volume, type }) => ({ ticket, volume, type })), [
+    { ticket: 101, volume: 0.01, type: 'sell' },
+  ]);
+  assert.deepEqual(link.positions.map((item) => item.ticket), [100]);
+});
+
+test('an unknown automatic close outcome is not retried against a stale position snapshot', async () => {
+  const { link, tick, messages } = await setup();
+  link.positions = [position({ ticket: 100, volume: 1 })];
+  await tick();
+  link.positions.push(position({ ticket: 101, symbol: 'EURUSD.pro', volume: 0.25 }));
+  link.respond = () => { throw new Error('Order outcome is unknown'); };
+
+  await tick();
+  await tick();
+
+  assert.equal(link.sent.length, 1);
+  assert.ok(messages.some((message) => message.includes('unknown outcome')));
+});
+
+test('a new position is allowed when the instrument was not previously open', async () => {
+  const { link, tick } = await setup();
+  await tick();
+  link.positions = [position({ ticket: 100, volume: 1 })];
+  await tick();
+  assert.equal(link.sent.length, 0);
+  assert.equal(link.positions.length, 1);
+});
+
 test('bulk close filters by profit and side', async () => {
   const { link, manager } = await setup();
   link.positions = [position({ ticket: 1, profit: 10 }), position({ ticket: 2, profit: -5 }), position({ ticket: 3, side: 'sell', profit: 3 })];
@@ -146,6 +251,20 @@ test('reversing a blocked XAU cross is refused before closing it', async () => {
   await assert.rejects(manager.bulk({ kind: 'reverse', ticket: 1 }), /blocked.*XAU/i);
   assert.equal(link.sent.length, 0);
   assert.equal(link.positions.length, 1);
+});
+
+test('reversing a position closes it before opening the replacement', async () => {
+  const { link, manager } = await setup();
+  link.positions = [position({ ticket: 1 })];
+  const outcomes = await manager.bulk({ kind: 'reverse', ticket: 1 });
+  assert.equal(outcomes.length, 2);
+  assert.ok(outcomes.every((outcome) => outcome.result.isSuccess));
+  assert.deepEqual(link.sent.map(({ position: ticket, type }) => ({ ticket, type })), [
+    { ticket: 1, type: 'sell' },
+    { ticket: undefined, type: 'sell' },
+  ]);
+  assert.equal(link.positions.length, 1);
+  assert.equal(link.positions[0].side, 'sell');
 });
 
 test('close all attempts each position and leaves pending orders intact when one fails', async () => {

@@ -111,7 +111,6 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   const currency = venue.account?.currency ?? '';
   // Exchange fees are a share of the traded value, which the trade manager reads from the exchange.
   const isExchange = useStore(session, (state) => marketOfMode(state.status?.mode) === 'crypto');
-  const isOneClick = useStore(workspace, (state) => state.isOneClickEnabled);
   const assistant = useStore(assistantPlan, (state) => state.plan?.symbol === symbol ? state.plan : null);
   const focusState = useStore(tradeFocus, (state) => state);
   const liveMoneyPerUnit = useMoneyPerUnit(symbol);
@@ -320,7 +319,6 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
       title: `#${position.ticket} ${position.side} ${formatVolume(position.volume)} ${level}`,
       moneyAt: positionMoney(position),
       onClose: canTrade && !isPositionEditing(position) && (kind === 'sl' ? position.sl : position.tp) ? () => {
-        if (!isOneClick && !isBacktesting && !view.confirm(`Remove ${level} from #${position.ticket} ${position.symbol}?`)) return;
         sendLevel(id, price, null, () => apply(0));
       } : undefined,
       closeLabel: `Remove ${level}`,
@@ -345,8 +343,6 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
       .catch((failure: Error) => fail(failure.message));
   };
   const closeFromChart = (position: Position) => {
-    // A backtest closes without asking: nothing real is at stake.
-    if (!isOneClick && !isBacktesting && !view.confirm(`Close #${position.ticket} ${position.side} ${formatVolume(position.volume)} ${position.symbol}?`)) return;
     void venue.closePosition(position).then((result) => log(`close #${position.ticket} from chart: ${result.isSuccess ? 'done' : result.comment}`, 'Trades'));
   };
   const entryLine = (position: Position): OverlayLine => ({

@@ -83,6 +83,18 @@ The Automation workspace lists every managed position and its state.
 An equity guard protects one account with prop-firm style limits. Configure it in the Automation
 workspace.
 
+OpenTerm5 allows only one open position per trading instrument on each account. While a position is
+open, new market and pending orders for that instrument are refused, including orders that would add
+to its quantity. Broker symbol decorations and known aliases are treated as the same instrument.
+Close the position before opening another; closing or managing the existing position remains allowed.
+This rule applies to manual orders, the chart, the risk ticket, signals and the copier.
+
+On MT5 accounts, OpenTerm also watches position updates. The first position on an instrument is
+kept; if that instrument gains another position or additional volume, OpenTerm sends a market close
+for the extra exposure after MT5 reports it. MT5 may fill a Mobile order before OpenTerm can react,
+and does not identify which app placed an order, so this is a post-fill safeguard for any source, not
+a way to reject Mobile orders before execution.
+
 | Limit | Meaning |
 |---|---|
 | Daily loss (money) | Maximum loss since the start of the trading day |
